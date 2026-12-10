@@ -1,23 +1,44 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, ArrowLeftRight, ClipboardList, Download, FolderPlus, PackagePlus, Plus, ShieldCheck, Upload } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, ChevronDown, ChevronUp, ClipboardList, Download, Edit3, FolderPlus, PackagePlus, Plus, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { formatDateShort, formatDateTime, formatINR } from "@/lib/format";
+import { useStaffAuth } from "@/lib/use-staff-auth";
+
+interface InventoryVariantItem {
+  variant_id: string;
+  product_id: string;
+  sku: string;
+  product_name: string;
+  slug: string;
+  brand_name: string | null;
+  category_id: string | null;
+  category_name: string | null;
+  short_tagline: string | null;
+  description: string | null;
+  ingredients: string | null;
+  hsn_code: string | null;
+  gst_rate_bps: number;
+  is_tax_inclusive: boolean;
+  is_featured: boolean;
+  image_url: string | null;
+  is_active: boolean;
+  variant_name: string;
+  size_label: string | null;
+  flavour_label: string | null;
+  barcode: string | null;
+  mrp_paise: number;
+  regular_price_paise: number;
+  member_price_paise: number;
+  store_qty: number;
+  warehouse_qty: number;
+  low_stock_threshold: number;
+  estimated_restock_date: string | null;
+}
 
 interface InventoryOverview {
-  variants: Array<{
-    variant_id: string;
-    sku: string;
-    product_name: string;
-    variant_name: string;
-    mrp_paise: number;
-    regular_price_paise: number;
-    member_price_paise: number;
-    store_qty: number;
-    warehouse_qty: number;
-    low_stock_threshold: number;
-  }>;
+  variants: InventoryVariantItem[];
   batches: Array<{
     balance_id: string;
     batch_id: string;
@@ -55,13 +76,51 @@ interface InventoryOverview {
 }
 
 export function InventoryTab() {
+  const { hasPerm } = useStaffAuth();
   const [data, setData] = useState<InventoryOverview | null>(null);
   const [locations, setLocations] = useState<Array<{ id: string; code: string; name: string; location_type: string }>>([]);
   const [suppliers, setSuppliers] = useState<Array<{ id: string; name: string }>>([]);
   const [categories, setCategories] = useState<Array<{ id: string; name: string; slug: string }>>([]);
   const [newCategoryName, setNewCategoryName] = useState("");
+  const [alertsMinimized, setAlertsMinimized] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [showBulkEdit, setShowBulkEdit] = useState(false);
+  const [bulkCatId, setBulkCatId] = useState("");
+  const [bulkGst, setBulkGst] = useState("");
+  const [bulkThresh, setBulkThresh] = useState("");
+  const [editingItem, setEditingItem] = useState<{
+    variant_id: string;
+    name: string;
+    slug: string;
+    brand_name: string;
+    category_id: string;
+    short_tagline: string;
+    description: string;
+    ingredients: string;
+    hsn_code: string;
+    gst_pct: string;
+    is_tax_inclusive: boolean;
+    is_featured: boolean;
+    image_url: string;
+    is_active: boolean;
+    variant_sku: string;
+    variant_name: string;
+    size_label: string;
+    flavour_label: string;
+    barcode: string;
+    mrp_inr: string;
+    reg_inr: string;
+    mem_inr: string;
+    low_stock_threshold: string;
+    estimated_restock_date: string;
+  } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+
+  const canManage = hasPerm("inventory.manage");
+  const canImportExport = hasPerm("inventory.import_export");
+  const canTransfer = hasPerm("inventory.transfer");
+  const canAdjust = hasPerm("inventory.adjust");
 
   // Bidirectional Transfer form (Store <-> Warehouse)
   const [trDirection, setTrDirection] = useState<"WH_TO_STORE" | "STORE_TO_WH">("WH_TO_STORE");
@@ -340,26 +399,32 @@ export function InventoryTab() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <a
-            href="/api/inventory/export-csv"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] text-xs font-semibold"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Export Full CSV</span>
-          </a>
-          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] text-xs font-semibold cursor-pointer">
-            <Upload className="w-3.5 h-3.5" />
-            <span>Import Full CSV</span>
-            <input type="file" accept=".csv" onChange={handleCsvImport} className="hidden" />
-          </label>
-          <button
-            type="button"
-            onClick={() => setShowNewProd((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] text-xs font-semibold"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{showNewProd ? "Close Product Entry" : "New Product Entry"}</span>
-          </button>
+          {canImportExport && (
+            <>
+              <a
+                href="/api/inventory/export-csv"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] text-xs font-semibold"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export Full CSV</span>
+              </a>
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] text-xs font-semibold cursor-pointer">
+                <Upload className="w-3.5 h-3.5" />
+                <span>Import Full CSV</span>
+                <input type="file" accept=".csv" onChange={handleCsvImport} className="hidden" />
+              </label>
+            </>
+          )}
+          {canManage && (
+            <button
+              type="button"
+              onClick={() => setShowNewProd((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] text-xs font-semibold"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{showNewProd ? "Close Product Entry" : "New Product Entry"}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -628,42 +693,151 @@ export function InventoryTab() {
         </form>
       )}
 
-      {/* Alerts */}
+      {/* Minimizable Alerts */}
       {data && data.alerts.length > 0 && (
-        <div className="rounded-[8px] border border-[var(--gs-warning)] bg-[var(--gs-warning-container)] text-[var(--gs-on-warning-container)] p-4 space-y-1.5">
-          <div className="flex items-center gap-1.5 text-xs font-bold">
-            <AlertTriangle className="w-4 h-4" />
-            <span>Active Inventory & Expiry Alerts ({data.alerts.length})</span>
+        <div className="rounded-[8px] border border-[var(--gs-warning)] bg-[var(--gs-warning-container)] text-[var(--gs-on-warning-container)] p-3.5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-bold">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>Active Inventory &amp; Expiry Alerts ({data.alerts.length})</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAlertsMinimized((m) => !m)}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/60 dark:bg-black/30 text-[11px] font-semibold"
+            >
+              {alertsMinimized ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+              <span>{alertsMinimized ? "Expand" : "Minimize"}</span>
+            </button>
           </div>
-          <div className="flex flex-wrap gap-2 text-xs">
-            {data.alerts.map((a, i) => (
-              <span key={i} className="px-2 py-0.5 rounded bg-white/70 dark:bg-black/30 font-mono-num">
-                {a.type}: {a.sku || a.batch_number} ({a.store_qty ?? a.quantity} units)
-              </span>
-            ))}
+          {!alertsMinimized && (
+            <div className="flex flex-wrap gap-2 text-xs max-h-32 overflow-y-auto">
+              {data.alerts.map((a, i) => (
+                <span key={i} className="px-2 py-0.5 rounded bg-white/70 dark:bg-black/30 font-mono-num">
+                  {a.type}: {a.sku || a.batch_number} ({a.store_qty ?? a.quantity} units)
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Bulk Action Bar */}
+      {canManage && selectedIds.length > 0 && (
+        <div className="rounded-[8px] border border-[var(--gs-primary)] bg-[var(--gs-surface-low)] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-semibold">{selectedIds.length} product(s) selected</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowBulkEdit(true)}
+              className="px-3 py-1.5 rounded-[6px] border border-[var(--gs-primary)] text-[var(--gs-primary)] font-semibold"
+            >
+              Bulk Edit
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                setMsg(null);
+                setErr(null);
+                try {
+                  await apiFetch("/api/inventory/bulk-action", {
+                    method: "POST",
+                    body: JSON.stringify({ variant_ids: selectedIds, action: "ACTIVATE" }),
+                  });
+                  setMsg(`Activated ${selectedIds.length} product(s).`);
+                  setSelectedIds([]);
+                  await load();
+                } catch (e2: unknown) {
+                  setErr(e2 instanceof Error ? e2.message : "Bulk activate failed");
+                }
+              }}
+              className="px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] font-semibold"
+            >
+              Activate
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                if (!window.confirm(`Remove/archive ${selectedIds.length} selected product(s)? Items with sales history will be archived.`)) return;
+                setMsg(null);
+                setErr(null);
+                try {
+                  const res = await apiFetch<{ deleted: number; archived: number }>("/api/inventory/bulk-action", {
+                    method: "POST",
+                    body: JSON.stringify({ variant_ids: selectedIds, action: "DELETE" }),
+                  });
+                  setMsg(`Bulk remove complete (${res.deleted} deleted, ${res.archived} archived).`);
+                  setSelectedIds([]);
+                  await load();
+                } catch (e2: unknown) {
+                  setErr(e2 instanceof Error ? e2.message : "Bulk remove failed");
+                }
+              }}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[6px] border border-[var(--gs-error)] text-[var(--gs-error)] font-semibold"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Bulk Remove</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              className="px-2 py-1 text-[var(--gs-on-surface-variant)]"
+            >
+              Clear
+            </button>
           </div>
         </div>
       )}
 
-      {/* Variants Stock Table */}
-      <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]">
+      {/* Variants Stock Table (Scrollable) */}
+      <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] max-h-96 overflow-y-auto overflow-x-auto">
+        <table className="w-full min-w-[700px] text-left text-xs">
+          <thead className="sticky top-0 z-10 border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]">
             <tr>
+              {canManage && (
+                <th className="p-3 w-8">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(data && data.variants.length > 0 && selectedIds.length === data.variants.length)}
+                    onChange={(e) =>
+                      setSelectedIds(e.target.checked && data ? data.variants.map((v) => v.variant_id) : [])
+                    }
+                  />
+                </th>
+              )}
               <th className="p-3 font-semibold">SKU</th>
               <th className="p-3 font-semibold">Product / Variant</th>
               <th className="p-3 font-semibold text-right">Store Stock</th>
               <th className="p-3 font-semibold text-right">Warehouse Stock</th>
               <th className="p-3 font-semibold text-right">Regular</th>
               <th className="p-3 font-semibold text-right">Member</th>
+              {canManage && <th className="p-3 font-semibold text-right">Edit</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--gs-outline-variant)]">
             {data?.variants.map((v) => (
-              <tr key={v.variant_id}>
+              <tr key={v.variant_id} className={!v.is_active ? "opacity-60" : ""}>
+                {canManage && (
+                  <td className="p-3">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(v.variant_id)}
+                      onChange={(e) =>
+                        setSelectedIds((prev) =>
+                          e.target.checked ? [...prev, v.variant_id] : prev.filter((id) => id !== v.variant_id)
+                        )
+                      }
+                    />
+                  </td>
+                )}
                 <td className="p-3 font-mono-num">{v.sku}</td>
                 <td className="p-3">
                   <span className="font-semibold">{v.product_name}</span> · {v.variant_name}
+                  {!v.is_active && (
+                    <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-[var(--gs-error-container)] text-[var(--gs-on-error-container)]">
+                      Inactive
+                    </span>
+                  )}
                 </td>
                 <td className="p-3 text-right font-mono-num font-bold">{v.store_qty}</td>
                 <td className="p-3 text-right font-mono-num">{v.warehouse_qty}</td>
@@ -671,11 +845,249 @@ export function InventoryTab() {
                 <td className="p-3 text-right font-mono-num text-[var(--gs-secondary)] font-semibold">
                   {formatINR(v.member_price_paise)}
                 </td>
+                {canManage && (
+                  <td className="p-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingItem({
+                          variant_id: v.variant_id,
+                          name: v.product_name,
+                          slug: v.slug || "",
+                          brand_name: v.brand_name || "",
+                          category_id: v.category_id || "",
+                          short_tagline: v.short_tagline || "",
+                          description: v.description || "",
+                          ingredients: v.ingredients || "",
+                          hsn_code: v.hsn_code || "",
+                          gst_pct: (v.gst_rate_bps / 100).toString(),
+                          is_tax_inclusive: v.is_tax_inclusive,
+                          is_featured: v.is_featured,
+                          image_url: v.image_url || "",
+                          is_active: v.is_active,
+                          variant_sku: v.sku,
+                          variant_name: v.variant_name,
+                          size_label: v.size_label || "",
+                          flavour_label: v.flavour_label || "",
+                          barcode: v.barcode || "",
+                          mrp_inr: (v.mrp_paise / 100).toString(),
+                          reg_inr: (v.regular_price_paise / 100).toString(),
+                          mem_inr: (v.member_price_paise / 100).toString(),
+                          low_stock_threshold: String(v.low_stock_threshold),
+                          estimated_restock_date: v.estimated_restock_date || "",
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[var(--gs-outline-variant)] hover:bg-[var(--gs-surface-low)] font-semibold"
+                    >
+                      <Edit3 className="w-3 h-3" />
+                      <span>Edit</span>
+                    </button>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {/* Full Product & Variant Edit Modal */}
+      {editingItem && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setMsg(null);
+              setErr(null);
+              try {
+                await apiFetch(`/api/inventory/variants/${editingItem.variant_id}`, {
+                  method: "PATCH",
+                  body: JSON.stringify({
+                    name: editingItem.name,
+                    slug: editingItem.slug,
+                    brand_name: editingItem.brand_name,
+                    category_id: editingItem.category_id || null,
+                    short_tagline: editingItem.short_tagline,
+                    description: editingItem.description,
+                    ingredients: editingItem.ingredients,
+                    hsn_code: editingItem.hsn_code,
+                    gst_rate_bps: Math.round(Number(editingItem.gst_pct || 0) * 100),
+                    is_tax_inclusive: editingItem.is_tax_inclusive,
+                    is_featured: editingItem.is_featured,
+                    image_url: editingItem.image_url,
+                    is_active: editingItem.is_active,
+                    variant_sku: editingItem.variant_sku,
+                    variant_name: editingItem.variant_name,
+                    size_label: editingItem.size_label,
+                    flavour_label: editingItem.flavour_label,
+                    barcode: editingItem.barcode,
+                    mrp_paise: Math.round(Number(editingItem.mrp_inr) * 100),
+                    regular_price_paise: Math.round(Number(editingItem.reg_inr) * 100),
+                    member_price_paise: Math.round(Number(editingItem.mem_inr) * 100),
+                    low_stock_threshold: Number(editingItem.low_stock_threshold || 5),
+                    estimated_restock_date: editingItem.estimated_restock_date || null,
+                  }),
+                });
+                setMsg(`Updated "${editingItem.name} (${editingItem.variant_sku})".`);
+                setEditingItem(null);
+                await load();
+              } catch (e2: unknown) {
+                setErr(e2 instanceof Error ? e2.message : "Product update failed");
+              }
+            }}
+            className="w-full max-w-2xl rounded-[8px] border border-[var(--gs-outline)] bg-[var(--gs-surface-lowest)] p-5 space-y-4 text-xs max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between border-b border-[var(--gs-outline-variant)] pb-2">
+              <h3 className="font-display font-bold text-base">Edit Full Product &amp; Variant</h3>
+              <button type="button" onClick={() => setEditingItem(null)} className="font-semibold text-[var(--gs-on-surface-variant)]">
+                Close
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label className="space-y-1 sm:col-span-2">
+                <span className="font-semibold">Product Name *</span>
+                <input required value={editingItem.name} onChange={(e) => setEditingItem({ ...editingItem, name: e.target.value })} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]" />
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold">Brand</span>
+                <input value={editingItem.brand_name} onChange={(e) => setEditingItem({ ...editingItem, brand_name: e.target.value })} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]" />
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold">Category</span>
+                <select value={editingItem.category_id} onChange={(e) => setEditingItem({ ...editingItem, category_id: e.target.value })} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]">
+                  <option value="">Uncategorized</option>
+                  {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold">SKU *</span>
+                <input required value={editingItem.variant_sku} onChange={(e) => setEditingItem({ ...editingItem, variant_sku: e.target.value })} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num" />
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold">Variant Name *</span>
+                <input required value={editingItem.variant_name} onChange={(e) => setEditingItem({ ...editingItem, variant_name: e.target.value })} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]" />
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold">MRP (₹)</span>
+                <input type="number" step="0.01" value={editingItem.mrp_inr} onChange={(e) => setEditingItem({ ...editingItem, mrp_inr: e.target.value })} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num" />
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold">Regular Price (₹)</span>
+                <input type="number" step="0.01" value={editingItem.reg_inr} onChange={(e) => setEditingItem({ ...editingItem, reg_inr: e.target.value })} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num" />
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold">Member Price (₹)</span>
+                <input type="number" step="0.01" value={editingItem.mem_inr} onChange={(e) => setEditingItem({ ...editingItem, mem_inr: e.target.value })} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num" />
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold">HSN Code</span>
+                <input value={editingItem.hsn_code} onChange={(e) => setEditingItem({ ...editingItem, hsn_code: e.target.value })} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num" />
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold">GST %</span>
+                <input type="number" step="0.01" value={editingItem.gst_pct} onChange={(e) => setEditingItem({ ...editingItem, gst_pct: e.target.value })} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num" />
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold">Low Stock Alert</span>
+                <input type="number" min="0" value={editingItem.low_stock_threshold} onChange={(e) => setEditingItem({ ...editingItem, low_stock_threshold: e.target.value })} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num" />
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold">Barcode</span>
+                <input value={editingItem.barcode} onChange={(e) => setEditingItem({ ...editingItem, barcode: e.target.value })} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num" />
+              </label>
+              <label className="space-y-1 sm:col-span-2">
+                <span className="font-semibold">Image URL</span>
+                <input value={editingItem.image_url} onChange={(e) => setEditingItem({ ...editingItem, image_url: e.target.value })} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]" />
+              </label>
+              <label className="space-y-1 sm:col-span-3">
+                <span className="font-semibold">Short Tagline</span>
+                <input value={editingItem.short_tagline} onChange={(e) => setEditingItem({ ...editingItem, short_tagline: e.target.value })} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]" />
+              </label>
+              <label className="space-y-1 sm:col-span-3">
+                <span className="font-semibold">Description</span>
+                <textarea rows={2} value={editingItem.description} onChange={(e) => setEditingItem({ ...editingItem, description: e.target.value })} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]" />
+              </label>
+              <label className="space-y-1 sm:col-span-3">
+                <span className="font-semibold">Ingredients</span>
+                <textarea rows={2} value={editingItem.ingredients} onChange={(e) => setEditingItem({ ...editingItem, ingredients: e.target.value })} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]" />
+              </label>
+            </div>
+            <div className="flex flex-wrap gap-4">
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" checked={editingItem.is_active} onChange={(e) => setEditingItem({ ...editingItem, is_active: e.target.checked })} />
+                <span>Product Active</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" checked={editingItem.is_tax_inclusive} onChange={(e) => setEditingItem({ ...editingItem, is_tax_inclusive: e.target.checked })} />
+                <span>Tax Inclusive</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" checked={editingItem.is_featured} onChange={(e) => setEditingItem({ ...editingItem, is_featured: e.target.checked })} />
+                <span>Featured</span>
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditingItem(null)} className="px-4 py-2 rounded border border-[var(--gs-outline-variant)] font-semibold">Cancel</button>
+              <button type="submit" className="px-4 py-2 rounded bg-[var(--gs-primary)] text-[var(--gs-on-primary)] font-semibold">Save Full Product</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Bulk Edit Modal */}
+      {showBulkEdit && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setMsg(null);
+              setErr(null);
+              try {
+                await apiFetch("/api/inventory/bulk-action", {
+                  method: "POST",
+                  body: JSON.stringify({
+                    variant_ids: selectedIds,
+                    action: "UPDATE",
+                    category_id: bulkCatId || null,
+                    gst_rate_bps: bulkGst !== "" ? Math.round(Number(bulkGst) * 100) : null,
+                    low_stock_threshold: bulkThresh !== "" ? Number(bulkThresh) : null,
+                  }),
+                });
+                setMsg(`Bulk updated ${selectedIds.length} product(s).`);
+                setShowBulkEdit(false);
+                setSelectedIds([]);
+                setBulkCatId("");
+                setBulkGst("");
+                setBulkThresh("");
+                await load();
+              } catch (e2: unknown) {
+                setErr(e2 instanceof Error ? e2.message : "Bulk edit failed");
+              }
+            }}
+            className="w-full max-w-md rounded-[8px] border border-[var(--gs-outline)] bg-[var(--gs-surface-lowest)] p-5 space-y-3 text-xs"
+          >
+            <h3 className="font-display font-bold text-base">Bulk Edit ({selectedIds.length} selected)</h3>
+            <label className="block space-y-1">
+              <span className="font-semibold">Set Category (leave blank to keep)</span>
+              <select value={bulkCatId} onChange={(e) => setBulkCatId(e.target.value)} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]">
+                <option value="">Keep existing</option>
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="font-semibold">Set GST % (leave blank to keep)</span>
+              <input type="number" step="0.01" placeholder="e.g. 18 or 0" value={bulkGst} onChange={(e) => setBulkGst(e.target.value)} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num" />
+            </label>
+            <label className="block space-y-1">
+              <span className="font-semibold">Set Low-Stock Threshold (leave blank to keep)</span>
+              <input type="number" min="0" placeholder="e.g. 5" value={bulkThresh} onChange={(e) => setBulkThresh(e.target.value)} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num" />
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setShowBulkEdit(false)} className="px-3 py-2 rounded border border-[var(--gs-outline-variant)] font-semibold">Cancel</button>
+              <button type="submit" className="px-4 py-2 rounded bg-[var(--gs-primary)] text-[var(--gs-on-primary)] font-semibold">Apply Bulk Update</button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Bidirectional Transfer & Audited Adjustment Panels */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -750,7 +1162,7 @@ export function InventoryTab() {
           </div>
           <button
             type="submit"
-            disabled={!selectedTransferBatch}
+            disabled={!selectedTransferBatch || !canTransfer}
             className="px-4 py-2 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] font-semibold disabled:opacity-50"
           >
             Execute Stock Transfer
@@ -793,22 +1205,23 @@ export function InventoryTab() {
           </div>
           <button
             type="submit"
-            className="px-4 py-2 rounded-[6px] border border-[var(--gs-primary)] text-[var(--gs-primary)] font-semibold"
+            disabled={!canAdjust}
+            className="px-4 py-2 rounded-[6px] border border-[var(--gs-primary)] text-[var(--gs-primary)] font-semibold disabled:opacity-50"
           >
             Record Audited Adjustment
           </button>
         </form>
       </div>
 
-      {/* Recent Stock Movements Audit Log */}
+      {/* Recent Stock Movements Audit Log (Scrollable) */}
       {data && data.movements && data.movements.length > 0 && (
-        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] overflow-x-auto">
-          <div className="p-3 border-b border-[var(--gs-outline-variant)] flex items-center gap-1.5 font-display font-bold text-sm">
+        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] max-h-80 overflow-y-auto overflow-x-auto">
+          <div className="sticky top-0 z-10 p-3 border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] flex items-center gap-1.5 font-display font-bold text-sm">
             <ClipboardList className="w-4 h-4 text-[var(--gs-primary)]" />
-            <span>Recent Stock Movements & Adjustments</span>
+            <span>Recent Stock Movements &amp; Adjustments</span>
           </div>
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]">
+          <table className="w-full min-w-[640px] text-left text-xs">
+            <thead className="sticky top-11 z-10 border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]">
               <tr>
                 <th className="p-2.5">Timestamp</th>
                 <th className="p-2.5">SKU / Product</th>

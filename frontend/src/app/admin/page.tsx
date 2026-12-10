@@ -19,7 +19,6 @@ interface DashboardData {
     CASH: number;
     UPI: number;
     CARD: number;
-    STORE_CREDIT: number;
     CREDIT_DUE: number;
   };
   collections: {
@@ -89,7 +88,6 @@ export default function AdminDashboardPage() {
         { label: "UPI", value: dashboard.payment_mix.UPI, stroke: "#0f766e", bg: "bg-[#0f766e]" },
         { label: "Cash", value: dashboard.payment_mix.CASH, stroke: "#15803d", bg: "bg-[#15803d]" },
         { label: "Card", value: dashboard.payment_mix.CARD, stroke: "#0284c7", bg: "bg-[#0284c7]" },
-        { label: "Store Credit", value: dashboard.payment_mix.STORE_CREDIT, stroke: "#64748b", bg: "bg-[#64748b]" },
         { label: "Credit Due", value: dashboard.payment_mix.CREDIT_DUE, stroke: "#be123c", bg: "bg-[#be123c]" },
       ];
       const totalMix = Math.max(

@@ -151,6 +151,14 @@ export default function PosPage() {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [catalog, setCatalog] = useState<PosCatalogItem[]>([]);
+  const [posStore, setPosStore] = useState<{
+    name: string;
+    legal_name: string | null;
+    gstin: string | null;
+    is_gst_registered: boolean;
+    phone: string | null;
+    invoice_prefix: string;
+  } | null>(null);
   const [categories, setCategories] = useState<Array<{ id: string; name: string; slug: string }>>([]);
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -238,13 +246,14 @@ export default function PosPage() {
   const loadPosData = useCallback(async () => {
     if (!staff) return;
     const [catRes, cats, shRes, hbRes, mpRes] = await Promise.all([
-      apiFetch<{ items: PosCatalogItem[] }>("/api/pos/catalog"),
+      apiFetch<{ items: PosCatalogItem[]; store?: typeof posStore }>("/api/pos/catalog"),
       apiFetch<Array<{ id: string; name: string; slug: string }>>("/api/categories"),
       apiFetch<{ shift: typeof shift }>("/api/pos/shifts/current"),
       apiFetch<{ held_bills: HeldBillRecord[] }>("/api/pos/held-bills"),
       apiFetch<{ plans: typeof membershipPlans }>("/api/pos/membership-plans"),
     ]);
     setCatalog(catRes.items);
+    if (catRes.store) setPosStore(catRes.store);
     setCategories(cats);
     setShift(shRes.shift);
     setHeldBills(hbRes.held_bills);
@@ -869,16 +878,17 @@ export default function PosPage() {
     null;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--gs-background)] text-[var(--gs-on-background)]">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[var(--gs-background)] text-[var(--gs-on-background)]">
       {/* Responsive Top POS Header */}
-      <header className="no-print min-h-14 py-2 px-4 border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] flex flex-wrap items-center justify-between gap-2">
+      <header className="no-print shrink-0 min-h-14 py-2 px-4 border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
           <span className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] font-display text-xs font-bold shrink-0">
             GS
           </span>
           <span className="font-display font-bold text-sm sm:text-base shrink-0">Gym Sporties POS</span>
           <span className="hidden lg:inline text-xs text-[var(--gs-on-surface-variant)] truncate">
-            Indiranagar Store · Cashier: {staff.full_name}
+            {posStore?.name || "Store"} · Cashier: {staff.full_name}
+            {posStore?.is_gst_registered && posStore.gstin ? ` · GSTIN ${posStore.gstin}` : ""}
           </span>
           <button
             type="button"
@@ -953,10 +963,10 @@ export default function PosPage() {
         </div>
       </header>
 
-      {/* Main Split Terminal */}
-      <div className="no-print flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
-        {/* Left: Search, Categories & 2-Column Product Tiles */}
-        <section className="lg:col-span-7 p-4 space-y-4 border-b lg:border-b-0 lg:border-r border-[var(--gs-outline-variant)] overflow-y-auto">
+      {/* Main Split Terminal (Scrollable Products on mobile/desktop + Customer & Billing) */}
+      <div className="no-print flex-1 flex flex-col lg:grid lg:grid-cols-12 min-h-0">
+        {/* Left: Search, Categories & Scrollable Product Tiles */}
+        <section className="lg:col-span-7 p-4 space-y-4 border-b lg:border-b-0 lg:border-r border-[var(--gs-outline-variant)] max-h-[48vh] lg:max-h-none lg:h-full overflow-y-auto">
           <div className="relative">
             <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--gs-on-surface-variant)]" />
             <input
@@ -1381,7 +1391,9 @@ export default function PosPage() {
                 </div>
               )}
               <div className="flex items-center justify-between">
-                <span className="text-[var(--gs-on-surface-variant)]">Taxable value + GST (incl.)</span>
+                <span className="text-[var(--gs-on-surface-variant)]">
+                  {posStore?.is_gst_registered ? "Taxable value + GST (incl.)" : "Bill Subtotal"}
+                </span>
                 <span className="font-mono-num">{formatINR(billSummary.totalPayable, true)}</span>
               </div>
               <div className="flex items-baseline justify-between pt-1">
@@ -1802,7 +1814,6 @@ export default function PosPage() {
                   >
                     <option value="CASH">Refund Cash</option>
                     <option value="UPI">Refund UPI</option>
-                    <option value="STORE_CREDIT">Issue Store Credit</option>
                     <option value="ORIGINAL">Original Method</option>
                   </select>
                   <input
@@ -2026,10 +2037,17 @@ export default function PosPage() {
               }`}
             >
               <div className="text-center space-y-0.5 border-b pb-2">
-                <p className="font-bold text-base">{receipt.store.name}</p>
-                {receipt.store.legal_name && <p className="text-[11px]">{receipt.store.legal_name}</p>}
-                {receipt.store.gstin && <p className="font-mono-num text-[11px]">GSTIN: {receipt.store.gstin}</p>}
-                <p className="text-[11px]">{receipt.store.address}</p>
+                <p className="font-bold text-base">{receipt.store.legal_name || receipt.store.name}</p>
+                {receipt.store.legal_name && receipt.store.legal_name !== receipt.store.name && (
+                  <p className="text-[11px]">{receipt.store.name}</p>
+                )}
+                {receipt.store.is_gst_registered && receipt.store.gstin && (
+                  <p className="font-mono-num text-[11px]">GSTIN: {receipt.store.gstin}</p>
+                )}
+                <p className="text-[11px]">
+                  {receipt.store.address}
+                  {receipt.store.phone ? ` · ${receipt.store.phone}` : ""}
+                </p>
               </div>
               <div className="flex items-center justify-between gap-2 text-[11px]">
                 <div className="space-y-0.5">

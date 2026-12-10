@@ -26,13 +26,32 @@ interface SaleRow {
 export default function AdminSalesPage() {
   const { hasPerm } = useStaffAuth();
   const [sales, setSales] = useState<SaleRow[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [invoiceType, setInvoiceType] = useState("ALL");
+  const [paymentStatus, setPaymentStatus] = useState("ALL");
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+
+  const buildFilterQuery = useCallback(() => {
+    const params = new URLSearchParams();
+    if (startDate) params.set("start_date", startDate);
+    if (endDate) params.set("end_date", endDate);
+    if (statusFilter !== "ALL") params.set("status", statusFilter);
+    if (invoiceType !== "ALL") params.set("invoice_type", invoiceType);
+    if (paymentStatus !== "ALL") params.set("payment_status", paymentStatus);
+    if (searchQuery.trim()) params.set("search", searchQuery.trim());
+    return params;
+  }, [startDate, endDate, statusFilter, invoiceType, paymentStatus, searchQuery]);
 
   const handleExportSales = async (fmt: "csv" | "xlsx" | "pdf") => {
     setErr(null);
     try {
-      const res = await fetch(`/api/admin/exports/sales?fmt=${fmt}`, { credentials: "include" });
+      const params = buildFilterQuery();
+      params.set("fmt", fmt);
+      const res = await fetch(`/api/admin/exports/sales?${params.toString()}`, { credentials: "include" });
       if (!res.ok) throw new Error(`Export failed (${res.status})`);
       const blob = await res.blob();
       const objUrl = URL.createObjectURL(blob);
@@ -49,9 +68,11 @@ export default function AdminSalesPage() {
   };
 
   const load = useCallback(async () => {
-    const res = await apiFetch<{ sales: SaleRow[] }>("/api/admin/sales");
+    const params = buildFilterQuery();
+    const qs = params.toString();
+    const res = await apiFetch<{ sales: SaleRow[] }>(`/api/admin/sales${qs ? `?${qs}` : ""}`);
     setSales(res.sales);
-  }, []);
+  }, [buildFilterQuery]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -80,19 +101,74 @@ export default function AdminSalesPage() {
               Click any customer name to inspect their full Admin/POS profile, purchase history, and dues.
             </p>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {(["csv", "xlsx", "pdf"] as const).map((fmt) => (
-              <button
-                key={fmt}
-                type="button"
-                onClick={() => void handleExportSales(fmt)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] text-xs font-semibold uppercase hover:bg-[var(--gs-surface-low)]"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Sales {fmt}</span>
-              </button>
-            ))}
-          </div>
+          {hasPerm("reports.export") && (
+            <div className="flex flex-wrap gap-1.5">
+              {(["csv", "xlsx", "pdf"] as const).map((fmt) => (
+                <button
+                  key={fmt}
+                  type="button"
+                  onClick={() => void handleExportSales(fmt)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] text-xs font-semibold uppercase hover:bg-[var(--gs-surface-low)]"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Sales {fmt}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Sales Filters */}
+        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-3 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
+          <input
+            type="text"
+            placeholder="Search invoice, name, mobile..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="px-2.5 py-1.5 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]"
+          />
+          <input
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            title="From date"
+            className="px-2.5 py-1.5 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num"
+          />
+          <input
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            title="To date"
+            className="px-2.5 py-1.5 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num"
+          />
+          <select
+            value={invoiceType}
+            onChange={(e) => setInvoiceType(e.target.value)}
+            className="px-2.5 py-1.5 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]"
+          >
+            <option value="ALL">All Types</option>
+            <option value="SALE">Product Sale</option>
+            <option value="MEMBERSHIP">Membership</option>
+            <option value="EXCHANGE">Exchange</option>
+          </select>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="px-2.5 py-1.5 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]"
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="COMPLETED">Completed</option>
+            <option value="VOIDED">Voided</option>
+          </select>
+          <select
+            value={paymentStatus}
+            onChange={(e) => setPaymentStatus(e.target.value)}
+            className="px-2.5 py-1.5 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]"
+          >
+            <option value="ALL">All Payments</option>
+            <option value="PAID">Settled (Paid)</option>
+            <option value="CREDIT_DUE">Has Credit Due</option>
+          </select>
         </div>
 
         {msg && (
@@ -106,9 +182,9 @@ export default function AdminSalesPage() {
           </div>
         )}
 
-        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] overflow-x-auto">
+        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] max-h-[60vh] overflow-y-auto overflow-x-auto">
           <table className="w-full min-w-[680px] text-left text-xs">
-            <thead className="border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]">
+            <thead className="sticky top-0 z-10 border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]">
               <tr>
                 <th className="p-3">Invoice</th>
                 <th className="p-3">Type</th>

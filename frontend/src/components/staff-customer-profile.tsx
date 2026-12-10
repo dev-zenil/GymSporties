@@ -26,7 +26,6 @@ export interface StaffCustomerProfileData {
     lifetime_member_savings_paise: number;
     invoice_count: number;
     return_count: number;
-    store_credit_paise: number;
     outstanding_dues_paise: number;
   };
   memberships: Array<{
@@ -84,13 +83,6 @@ export interface StaffCustomerProfileData {
     amount_paise: number;
     reference: string | null;
     received_at: string;
-  }>;
-  store_credit_entries: Array<{
-    id: string;
-    amount_delta_paise: number;
-    source_type: string;
-    note: string | null;
-    created_at: string;
   }>;
 }
 
@@ -292,7 +284,7 @@ export function StaffCustomerProfileView({
       )}
 
       {/* Summary Metrics */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-3.5">
           <p className="text-[11px] text-[var(--gs-on-surface-variant)]">Lifetime Spend</p>
           <p className="font-mono-num font-bold text-base mt-0.5">{formatINR(data.summary.lifetime_spend_paise)}</p>
@@ -307,12 +299,6 @@ export function StaffCustomerProfileView({
           <p className="text-[11px] text-[var(--gs-on-surface-variant)]">Invoices / Returns</p>
           <p className="font-mono-num font-bold text-base mt-0.5">
             {data.summary.invoice_count} / {data.summary.return_count}
-          </p>
-        </div>
-        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-3.5">
-          <p className="text-[11px] text-[var(--gs-on-surface-variant)]">Store Credit</p>
-          <p className="font-mono-num font-bold text-base mt-0.5 text-[var(--gs-success)]">
-            {formatINR(data.summary.store_credit_paise)}
           </p>
         </div>
         <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-3.5">

@@ -179,19 +179,21 @@ export function CustomersTab() {
             Click any customer name to open their full Staff Profile (purchase history, loyalty ledger, memberships, and dues).
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(["csv", "xlsx", "pdf"] as const).map((fmt) => (
-            <button
-              key={fmt}
-              type="button"
-              onClick={() => void handleExportCustomers(fmt)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] text-xs font-semibold uppercase hover:bg-[var(--gs-surface-low)]"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Export {fmt}</span>
-            </button>
-          ))}
-        </div>
+        {hasPerm("customers.import_export") && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(["csv", "xlsx", "pdf"] as const).map((fmt) => (
+              <button
+                key={fmt}
+                type="button"
+                onClick={() => void handleExportCustomers(fmt)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] text-xs font-semibold uppercase hover:bg-[var(--gs-surface-low)]"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export {fmt}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       {msg && (
         <div className="p-3 rounded-[6px] bg-[var(--gs-success-container)] text-[var(--gs-on-success-container)] text-xs font-semibold">
@@ -235,9 +237,9 @@ export function CustomersTab() {
         </select>
       </div>
 
-      <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] overflow-x-auto">
+      <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] max-h-96 overflow-y-auto overflow-x-auto">
         <table className="w-full min-w-[640px] text-left text-xs">
-          <thead className="border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]">
+          <thead className="sticky top-0 z-10 border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]">
             <tr>
               <th className="p-3 font-semibold">Customer</th>
               <th className="p-3 font-semibold">Mobile</th>
@@ -369,12 +371,12 @@ export function CustomersTab() {
       )}
 
       {receivables.length > 0 && (
-        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] overflow-x-auto">
-          <div className="p-3 border-b border-[var(--gs-outline-variant)] font-display font-bold text-sm">
+        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] max-h-80 overflow-y-auto overflow-x-auto">
+          <div className="sticky top-0 z-10 p-3 border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] font-display font-bold text-sm">
             Open Credit Receivables
           </div>
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]">
+          <table className="w-full min-w-[540px] text-left text-xs">
+            <thead className="sticky top-11 z-10 border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]">
               <tr>
                 <th className="p-3">Invoice</th>
                 <th className="p-3">Customer</th>

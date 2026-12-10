@@ -4,8 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import { Boxes, Database, Download, Edit3, FileSpreadsheet, Filter, Plus, ScrollText, Shield, UserPlus, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
+import { useStaffAuth } from "@/lib/use-staff-auth";
 
 export function ReportsTab() {
+  const { hasPerm } = useStaffAuth();
   const [events, setEvents] = useState<
     Array<{
       id: string;
@@ -190,20 +192,24 @@ export function ReportsTab() {
               </select>
             </label>
           </div>
-          <div className="flex flex-wrap gap-2 pt-1">
-            {(["csv", "xlsx", "pdf"] as const).map((fmt) => (
-              <button
-                key={fmt}
-                type="button"
-                disabled={downloadingKey === `sales-${fmt}`}
-                onClick={() => void handleDownload(buildSalesUrl(fmt), `sales-report.${fmt}`, `sales-${fmt}`)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-xs font-semibold uppercase hover:bg-[var(--gs-surface-container)] disabled:opacity-50"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Sales {fmt}</span>
-              </button>
-            ))}
-          </div>
+          {hasPerm("reports.export") ? (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {(["csv", "xlsx", "pdf"] as const).map((fmt) => (
+                <button
+                  key={fmt}
+                  type="button"
+                  disabled={downloadingKey === `sales-${fmt}`}
+                  onClick={() => void handleDownload(buildSalesUrl(fmt), `sales-report.${fmt}`, `sales-${fmt}`)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-xs font-semibold uppercase hover:bg-[var(--gs-surface-container)] disabled:opacity-50"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Sales {fmt}</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[11px] text-[var(--gs-on-surface-variant)]">Export restricted (`reports.export` required).</p>
+          )}
         </div>
 
         <div className="min-w-0 rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4 space-y-3 text-xs">
@@ -258,20 +264,24 @@ export function ReportsTab() {
           <p className="text-[11px] text-[var(--gs-on-surface-variant)]">
             Store &amp; warehouse batch quantities, purchase costs, and FEFO expiry schedules.
           </p>
-          <div className="flex flex-wrap gap-2 pt-1">
-            {(["csv", "xlsx", "pdf"] as const).map((fmt) => (
-              <button
-                key={fmt}
-                type="button"
-                disabled={downloadingKey === `stock-${fmt}`}
-                onClick={() => void handleDownload(buildStockUrl(fmt), `stock-report.${fmt}`, `stock-${fmt}`)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-xs font-semibold uppercase hover:bg-[var(--gs-surface-container)] disabled:opacity-50"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Stock {fmt}</span>
-              </button>
-            ))}
-          </div>
+          {hasPerm("reports.export") ? (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {(["csv", "xlsx", "pdf"] as const).map((fmt) => (
+                <button
+                  key={fmt}
+                  type="button"
+                  disabled={downloadingKey === `stock-${fmt}`}
+                  onClick={() => void handleDownload(buildStockUrl(fmt), `stock-report.${fmt}`, `stock-${fmt}`)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-xs font-semibold uppercase hover:bg-[var(--gs-surface-container)] disabled:opacity-50"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Stock {fmt}</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[11px] text-[var(--gs-on-surface-variant)]">Export restricted (`reports.export` required).</p>
+          )}
         </div>
 
         {/* Customers & Credit Report Card */}
@@ -320,33 +330,39 @@ export function ReportsTab() {
               />
             </label>
           </div>
-          <div className="flex flex-wrap gap-2 pt-1">
-            {(["csv", "xlsx", "pdf"] as const).map((fmt) => (
-              <button
-                key={fmt}
-                type="button"
-                disabled={downloadingKey === `customers-${fmt}`}
-                onClick={() =>
-                  void handleDownload(buildCustomersUrl(fmt), `customers-report.${fmt}`, `customers-${fmt}`)
-                }
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-xs font-semibold uppercase hover:bg-[var(--gs-surface-container)] disabled:opacity-50"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Customers {fmt}</span>
-              </button>
-            ))}
-          </div>
+          {hasPerm("customers.import_export") ? (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {(["csv", "xlsx", "pdf"] as const).map((fmt) => (
+                <button
+                  key={fmt}
+                  type="button"
+                  disabled={downloadingKey === `customers-${fmt}`}
+                  onClick={() =>
+                    void handleDownload(buildCustomersUrl(fmt), `customers-report.${fmt}`, `customers-${fmt}`)
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-xs font-semibold uppercase hover:bg-[var(--gs-surface-container)] disabled:opacity-50"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Customers {fmt}</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[11px] text-[var(--gs-on-surface-variant)]">
+              Customer export restricted (`customers.import_export` required).
+            </p>
+          )}
         </div>
       </div>
 
       {/* Audit & System Logs */}
-      <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] overflow-x-auto">
-        <div className="p-3 border-b border-[var(--gs-outline-variant)] flex items-center gap-2 font-display font-bold text-sm">
+      <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] max-h-96 overflow-y-auto overflow-x-auto">
+        <div className="sticky top-0 z-10 p-3 border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] flex items-center gap-2 font-display font-bold text-sm">
           <ScrollText className="w-4 h-4 text-[var(--gs-primary)]" />
           <span>Security &amp; Operational Audit Logs</span>
         </div>
         <table className="w-full min-w-[600px] text-left text-xs">
-          <thead className="border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]">
+          <thead className="sticky top-11 z-10 border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]">
             <tr>
               <th className="p-3">Timestamp</th>
               <th className="p-3">Login Username / Actor</th>
@@ -803,7 +819,7 @@ export function SettingsTab() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4 space-y-2 text-xs">
+        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4 space-y-2 text-xs max-h-64 overflow-y-auto">
           <h3 className="font-display font-bold text-sm">WhatsApp / SMS Notification Outbox</h3>
           {outbox.length === 0 ? (
             <p className="text-[var(--gs-on-surface-variant)]">No queued notifications yet.</p>
@@ -820,7 +836,7 @@ export function SettingsTab() {
           )}
         </div>
 
-        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4 space-y-2 text-xs">
+        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4 space-y-2 text-xs max-h-64 overflow-y-auto">
           <h3 className="font-display font-bold text-sm">Backup Jobs</h3>
           {backups.length === 0 ? (
             <p className="text-[var(--gs-on-surface-variant)]">No backups triggered yet.</p>

@@ -73,9 +73,9 @@ export function AdminShell({
   const hasRouteAccess = routePerms.length === 0 || routePerms.some((p) => hasPerm(p));
 
   return (
-    <div className="min-h-screen flex bg-[var(--gs-background)] text-[var(--gs-on-background)]">
+    <div className="min-h-screen md:h-screen md:overflow-hidden flex bg-[var(--gs-background)] text-[var(--gs-on-background)]">
       {/* Fixed Desktop Sidebar */}
-      <aside className="w-60 shrink-0 border-r border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] hidden md:flex flex-col justify-between p-4">
+      <aside className="w-60 shrink-0 md:h-screen md:sticky md:top-0 overflow-y-auto border-r border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] hidden md:flex flex-col justify-between p-4">
         <div className="space-y-6">
           <Link href="/admin" className="flex items-center gap-2.5 px-2">
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] font-display text-xs font-bold">
@@ -136,8 +136,8 @@ export function AdminShell({
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-14 border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] px-4 sm:px-6 flex items-center justify-between">
+      <div className="flex-1 flex flex-col min-w-0 md:h-screen md:overflow-hidden">
+        <header className="h-14 shrink-0 border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] px-4 sm:px-6 flex items-center justify-between">
           <div className="flex items-center gap-2 min-w-0">
             <BarChart3 className="w-4 h-4 text-[var(--gs-primary)] shrink-0" />
             <span className="font-display font-bold text-base truncate">
@@ -193,7 +193,7 @@ export function AdminShell({
           })}
         </div>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-6">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-6">
           {hasRouteAccess ? (
             children
           ) : (
