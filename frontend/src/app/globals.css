@@ -1,0 +1,120 @@
+@import "tailwindcss";
+
+:root {
+  --gs-primary: #005454;
+  --gs-on-primary: #ffffff;
+  --gs-primary-container: #0d6e6e;
+  --gs-on-primary-container: #9dedec;
+  --gs-secondary: #ba0035;
+  --gs-on-secondary: #ffffff;
+  --gs-secondary-container: #e21e49;
+  --gs-on-secondary-container: #fffbff;
+  --gs-tertiary: #743c1d;
+  --gs-background: #f6faf9;
+  --gs-on-background: #181c1c;
+  --gs-surface: #f6faf9;
+  --gs-surface-lowest: #ffffff;
+  --gs-surface-low: #f0f4f3;
+  --gs-surface-container: #ebefee;
+  --gs-surface-high: #e5e9e8;
+  --gs-surface-highest: #dfe3e2;
+  --gs-on-surface: #181c1c;
+  --gs-on-surface-variant: #3e4948;
+  --gs-outline: #6e7979;
+  --gs-outline-variant: #bec9c8;
+  --gs-success: #166534;
+  --gs-success-container: #dcfce7;
+  --gs-on-success-container: #14532d;
+  --gs-warning: #92400e;
+  --gs-warning-container: #fef3c7;
+  --gs-on-warning-container: #78350f;
+  --gs-error: #ba1a1a;
+  --gs-error-container: #ffdad6;
+  --gs-on-error-container: #93000a;
+}
+
+.dark {
+  --gs-primary: #84d4d3;
+  --gs-on-primary: #003737;
+  --gs-primary-container: #0d6e6e;
+  --gs-on-primary-container: #9dedec;
+  --gs-secondary: #ffb3b6;
+  --gs-on-secondary: #68001a;
+  --gs-secondary-container: #cc003c;
+  --gs-on-secondary-container: #ffdcdc;
+  --gs-tertiary: #ffb692;
+  --gs-background: #101414;
+  --gs-on-background: #dfe3e2;
+  --gs-surface: #101414;
+  --gs-surface-lowest: #0a0f0f;
+  --gs-surface-low: #181c1c;
+  --gs-surface-container: #1c2020;
+  --gs-surface-high: #262b2b;
+  --gs-surface-highest: #313635;
+  --gs-on-surface: #dfe3e2;
+  --gs-on-surface-variant: #bec9c8;
+  --gs-outline: #889392;
+  --gs-outline-variant: #3e4948;
+  --gs-success: #4ade80;
+  --gs-success-container: #14532d;
+  --gs-on-success-container: #dcfce7;
+  --gs-warning: #fbbf24;
+  --gs-warning-container: #78350f;
+  --gs-on-warning-container: #fef3c7;
+  --gs-error: #ffb4ab;
+  --gs-error-container: #93000a;
+  --gs-on-error-container: #ffdad6;
+}
+
+@theme inline {
+  --font-display: var(--font-jakarta), system-ui, sans-serif;
+  --font-sans: var(--font-instrument), system-ui, sans-serif;
+  --font-mono: var(--font-source-code), monospace;
+}
+
+html {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gs-outline-variant) transparent;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--gs-outline-variant) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--gs-outline-variant);
+  border-radius: 9999px;
+}
+
+body {
+  background-color: var(--gs-background);
+  color: var(--gs-on-background);
+  font-family: var(--font-instrument), system-ui, sans-serif;
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+}
+
+.font-mono-num {
+  font-family: var(--font-source-code), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

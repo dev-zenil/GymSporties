@@ -1,0 +1,41 @@
+from functools import lru_cache
+from pathlib import Path
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    APP_NAME: str = "Gym Sporties"
+    ENVIRONMENT: str = "development"
+    DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/gymsporties"
+    SECRET_KEY: str = "dev-change-me-in-production-use-long-random-secret"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 480
+    CUSTOMER_SESSION_EXPIRE_DAYS: int = 30
+    TIMEZONE: str = "Asia/Kolkata"
+    DEFAULT_INVOICE_PREFIX: str = "GS"
+    CORS_ORIGINS: str = "http://localhost:3000"
+    OTP_PROVIDER: str = "sandbox"
+    WHATSAPP_PROVIDER: str = "sandbox"
+    SMS_PROVIDER: str = "sandbox"
+    STORAGE_DIR: str = "./storage"
+    COOKIE_SECURE: bool = False
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+
+    @property
+    def storage_path(self) -> Path:
+        p = Path(self.STORAGE_DIR)
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
