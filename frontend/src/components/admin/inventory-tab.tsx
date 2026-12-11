@@ -394,9 +394,6 @@ export function InventoryTab() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-lg font-bold">Inventory, Batches & Transfers</h2>
-          <p className="text-xs text-[var(--gs-on-surface-variant)]">
-            Store vs Backroom Warehouse balances, bidirectional transfers, audited adjustments, and product onboarding.
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {canImportExport && (

@@ -267,7 +267,18 @@ def pos_catalog(
                     "earliest_expiry": sdata["earliest_expiry"],
                 }
             )
-    return {"items": items}
+    store = db.get(Store, principal.user.store_id)
+    return {
+        "items": items,
+        "store": {
+            "name": store.name if store else "Gym Sporties",
+            "legal_name": store.legal_name if store else None,
+            "gstin": store.gstin if store else None,
+            "is_gst_registered": store.is_gst_registered if store else False,
+            "phone": store.phone if store else None,
+            "invoice_prefix": store.invoice_prefix if store else "INV",
+        },
+    }
 
 
 @router.post("/customers/lookup")
@@ -972,7 +983,7 @@ def _process_return_internal(
             .order_by(desc(Payment.amount_paise))
         )
         method = orig_pay.method if orig_pay and orig_pay.method in {"CASH", "UPI", "CARD"} else "CASH"
-    if method not in {"CASH", "UPI", "CARD", "STORE_CREDIT"}:
+    if method not in {"CASH", "UPI", "CARD"}:
         raise HTTPException(status_code=400, detail=f"Unsupported refund method: {refund_method}")
 
     # Validate all requested return items BEFORE creating return_doc
@@ -1113,17 +1124,6 @@ def _process_return_internal(
                 processed_by_user_id=actor_user_id,
             )
         )
-        if method == "STORE_CREDIT":
-            db.add(
-                StoreCreditEntry(
-                    store_id=store_id,
-                    customer_id=inv.customer_id,
-                    amount_delta_paise=net_payout_paise,
-                    source_type="REFUND",
-                    source_id=str(return_doc.id),
-                    note=f"Return {return_doc.return_number}",
-                )
-            )
 
     # Deduct eligible loyalty spending proportionally based on actual paid refund amount
     if net_payout_paise > 0 and inv.paid_paise > 0:

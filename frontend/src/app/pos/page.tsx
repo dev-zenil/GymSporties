@@ -10,6 +10,8 @@ import {
   Gift,
   LogOut,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   PauseCircle,
   Printer,
   QrCode,
@@ -149,6 +151,7 @@ export default function PosPage() {
   const { staff, loading: authLoading, refresh: refreshAuth, logout, hasPerm } = useStaffAuth();
   const { theme, toggleTheme } = useTheme();
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const [catalogCollapsed, setCatalogCollapsed] = useState(false);
 
   const [catalog, setCatalog] = useState<PosCatalogItem[]>([]);
   const [posStore, setPosStore] = useState<{
@@ -904,6 +907,16 @@ export default function PosPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => setCatalogCollapsed((c) => !c)}
+            title={catalogCollapsed ? "Show product catalog" : "Minimize product catalog"}
+            aria-label={catalogCollapsed ? "Show product catalog" : "Minimize product catalog"}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] text-xs font-semibold hover:bg-[var(--gs-surface-low)]"
+          >
+            {catalogCollapsed ? <PanelLeftOpen className="w-3.5 h-3.5" /> : <PanelLeftClose className="w-3.5 h-3.5" />}
+            <span>{catalogCollapsed ? "Show Products" : "Hide Products"}</span>
+          </button>
           {hasPerm("pos.return.create") && (
             <button
               type="button"
@@ -963,10 +976,11 @@ export default function PosPage() {
         </div>
       </header>
 
-      {/* Main Split Terminal (Scrollable Products on mobile/desktop + Customer & Billing) */}
+      {/* Main Split Terminal (Slideable Products + Customer & Billing) */}
       <div className="no-print flex-1 flex flex-col lg:grid lg:grid-cols-12 min-h-0">
         {/* Left: Search, Categories & Scrollable Product Tiles */}
-        <section className="lg:col-span-7 p-4 space-y-4 border-b lg:border-b-0 lg:border-r border-[var(--gs-outline-variant)] max-h-[48vh] lg:max-h-none lg:h-full overflow-y-auto">
+        {!catalogCollapsed && (
+          <section className="lg:col-span-7 p-4 space-y-4 border-b lg:border-b-0 lg:border-r border-[var(--gs-outline-variant)] max-h-[48vh] lg:max-h-none lg:h-full overflow-y-auto">
           <div className="relative">
             <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--gs-on-surface-variant)]" />
             <input
@@ -1071,9 +1085,14 @@ export default function PosPage() {
             })}
           </div>
         </section>
+        )}
 
         {/* Right: Customer Lookup, Bill Items & Settlement Rail */}
-        <section className="lg:col-span-5 bg-[var(--gs-surface-lowest)] flex flex-col justify-between min-h-0">
+        <section
+          className={`${
+            catalogCollapsed ? "lg:col-span-12" : "lg:col-span-5"
+          } bg-[var(--gs-surface-lowest)] flex flex-col justify-between min-h-0`}
+        >
           <div className="p-4 space-y-4 overflow-y-auto flex-1">
             {/* Customer Mobile / Name / QR Lookup */}
             <div className="space-y-1.5">

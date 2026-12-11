@@ -175,9 +175,6 @@ export function CustomersTab() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-lg font-bold">Customers &amp; Credit Receivables</h2>
-          <p className="text-xs text-[var(--gs-on-surface-variant)]">
-            Click any customer name to open their full Staff Profile (purchase history, loyalty ledger, memberships, and dues).
-          </p>
         </div>
         {hasPerm("customers.import_export") && (
           <div className="flex flex-wrap items-center gap-1.5">
@@ -692,9 +689,6 @@ export function MembershipsAdminTab() {
     <div className="space-y-6">
       <div>
         <h2 className="font-display text-lg font-bold">Membership Plans &amp; Coupons</h2>
-        <p className="text-xs text-[var(--gs-on-surface-variant)]">
-          Add or edit membership plans, duration, pricing, benefits, and coupon settings.
-        </p>
       </div>
 
       {msg && (
@@ -1102,9 +1096,6 @@ export function RewardsAdminTab() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-display text-lg font-bold">Loyalty Milestones & Reward Rules</h2>
-          <p className="text-xs text-[var(--gs-on-surface-variant)]">
-            Edit existing 365-day milestone thresholds and rewards, or publish a new rule version.
-          </p>
         </div>
         <button
           type="button"
@@ -1396,9 +1387,6 @@ export function AccountingTab() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-lg font-bold">Cashbook, Expenses & Settlements</h2>
-          <p className="text-xs text-[var(--gs-on-surface-variant)]">
-            Basic cash drawer tracking, owner cash movements, shift history, and operational expenses.
-          </p>
         </div>
         <div className="rounded-[8px] border border-[var(--gs-primary)] bg-[var(--gs-surface-lowest)] px-4 py-2">
           <span className="text-[11px] text-[var(--gs-on-surface-variant)] block">Net Cash Balance</span>

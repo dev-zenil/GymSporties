@@ -313,9 +313,6 @@ export default function AdminDashboardPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-lg font-bold">Retail Performance Overview</h2>
-            <p className="text-xs text-[var(--gs-on-surface-variant)]">
-              Interactive revenue, FEFO gross profit, order volume, and payment mix visualizations.
-            </p>
           </div>
           <div className="flex gap-2">
             <Link

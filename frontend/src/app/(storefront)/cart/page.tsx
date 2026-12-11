@@ -79,9 +79,6 @@ export default function CartPage() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
             <h1 className="font-display text-2xl font-bold">Saved Store Cart</h1>
-            <p className="text-xs text-[var(--gs-on-surface-variant)]">
-              No online payment required — save your stack and show the QR at our Indiranagar billing counter. Items are not reserved until billed.
-            </p>
           </div>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[var(--gs-surface-low)] border border-[var(--gs-outline-variant)] text-xs font-semibold">
             <Store className="w-3.5 h-3.5 text-[var(--gs-primary)]" />

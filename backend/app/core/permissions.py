@@ -19,6 +19,7 @@ STAFF_PERMISSIONS: list[tuple[str, str, str]] = [
     ("customers.view", "Customers", "View customer profiles, history, and balances"),
     ("customers.edit", "Customers", "Edit customer profiles with audit logging"),
     ("customers.credit.collect", "Customers", "Collect payments against customer credit dues"),
+    ("customers.import_export", "Customers", "Import and export customer lists and reports"),
     ("membership.sell", "Memberships", "Sell, renew, and upgrade memberships at POS"),
     ("membership.refund", "Memberships", "Cancel or refund memberships"),
     ("membership.manage", "Memberships", "Configure membership plans and benefit rules"),

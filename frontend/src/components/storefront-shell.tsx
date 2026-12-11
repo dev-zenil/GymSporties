@@ -56,18 +56,6 @@ export function StorefrontShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
-            <Link
-              href="/pos"
-              className="hidden sm:inline-flex px-2.5 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] text-xs font-medium text-[var(--gs-on-surface-variant)] hover:bg-[var(--gs-surface-low)]"
-            >
-              POS
-            </Link>
-            <Link
-              href="/admin"
-              className="hidden sm:inline-flex px-2.5 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] text-xs font-medium text-[var(--gs-on-surface-variant)] hover:bg-[var(--gs-surface-low)]"
-            >
-              Admin
-            </Link>
             <button
               type="button"
               onClick={toggleTheme}

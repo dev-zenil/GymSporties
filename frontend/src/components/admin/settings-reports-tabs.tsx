@@ -111,9 +111,6 @@ export function ReportsTab() {
         </span>
         <div className="min-w-0">
           <h2 className="font-display text-lg font-bold">Logs, Sales Reports, Stock &amp; Customer Reports</h2>
-          <p className="text-xs text-[var(--gs-on-surface-variant)]">
-            Filter and export formatted Sales, Stock &amp; Customer reports (CSV, Excel, PDF) and inspect timestamped audit logs.
-          </p>
         </div>
       </div>
 
@@ -579,9 +576,6 @@ export function SettingsTab() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-display text-lg font-bold">Store Settings, User Logins, Roles & Backups</h2>
-          <p className="text-xs text-[var(--gs-on-surface-variant)]">
-            Configure legal invoice identity, create/manage staff logins & roles, inspect messaging outbox, and run backups.
-          </p>
         </div>
         <button
           type="button"

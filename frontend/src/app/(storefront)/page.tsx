@@ -2,7 +2,18 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Award, ChevronLeft, ChevronRight, ShieldCheck, Sparkles, Tag } from "lucide-react";
+import {
+  ArrowRight,
+  Award,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  QrCode,
+  ShieldCheck,
+  Sparkles,
+  Tag,
+  Zap,
+} from "lucide-react";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { apiFetch } from "@/lib/api";
 import { formatINR } from "@/lib/format";
@@ -219,72 +230,125 @@ export default function HomePage() {
           )}
         </section>
 
-        {/* Hero / Promotional Slideshow */}
-        <section className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-6 sm:p-8 flex flex-col justify-between gap-6">
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-3 max-w-2xl">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[var(--gs-surface-low)] border border-[var(--gs-outline-variant)] text-[11px] font-semibold tracking-wider text-[var(--gs-primary)]">
+        {/* Modern Website Intro & Interactive Hero */}
+        <section className="relative overflow-hidden rounded-[12px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-6 sm:p-10">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-[var(--gs-primary)]/10 blur-3xl animate-gs-float"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-[var(--gs-secondary)]/10 blur-3xl"
+          />
+
+          <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-7 space-y-5 animate-gs-fade-up">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--gs-surface-low)] border border-[var(--gs-outline-variant)] text-[11px] font-semibold tracking-wider uppercase text-[var(--gs-primary)]">
                 <Sparkles className="w-3.5 h-3.5" />
-                {slide.badge}
-              </span>
-              <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-tight leading-tight">
+                <span>{slide.badge}</span>
+              </div>
+
+              <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight leading-[1.1]">
                 {slide.title}
               </h1>
-              <p className="text-sm sm:text-base text-[var(--gs-on-surface-variant)]">
+
+              <p className="text-sm sm:text-base text-[var(--gs-on-surface-variant)] max-w-xl leading-relaxed">
                 {slide.subtitle}
               </p>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                aria-label="Previous slide"
-                onClick={() => setSlideIdx((i) => (i - 1 + SLIDES.length) % SLIDES.length)}
-                className="p-2 rounded-[6px] border border-[var(--gs-outline-variant)] hover:bg-[var(--gs-surface-low)]"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                aria-label="Next slide"
-                onClick={() => setSlideIdx((i) => (i + 1) % SLIDES.length)}
-                className="p-2 rounded-[6px] border border-[var(--gs-outline-variant)] hover:bg-[var(--gs-surface-low)]"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <Link
-                href={slide.ctaHref}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] text-sm font-semibold"
-              >
-                <span>{slide.ctaLabel}</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link
-                href="/cart"
-                className="inline-flex items-center px-4 py-2.5 rounded-[6px] border border-[var(--gs-outline-variant)] text-sm font-semibold hover:bg-[var(--gs-surface-low)]"
-              >
-                My Cart QR
-              </Link>
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <Link
+                  href={slide.ctaHref}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[8px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity"
+                >
+                  <span>{slide.ctaLabel}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+                <Link
+                  href="/cart"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-sm font-semibold hover:border-[var(--gs-primary)] transition-colors"
+                >
+                  <QrCode className="w-4 h-4 text-[var(--gs-primary)]" />
+                  <span>My Cart QR</span>
+                </Link>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs font-medium text-[var(--gs-on-surface-variant)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[var(--gs-primary)]" />
+                  100% Authentic Batches
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5 text-[var(--gs-secondary)]" />
+                  Live Counter Stock
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[var(--gs-primary)]" />
+                  Instant Member Pricing
+                </span>
+              </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              {SLIDES.map((_, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  aria-label={`Slide ${idx + 1}`}
-                  onClick={() => setSlideIdx(idx)}
-                  className={`h-2 rounded-full transition-all ${
-                    idx === slideIdx
-                      ? "w-6 bg-[var(--gs-primary)]"
-                      : "w-2 bg-[var(--gs-outline-variant)]"
-                  }`}
-                />
-              ))}
+            <div className="lg:col-span-5 animate-gs-delay-1">
+              <div className="rounded-[10px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] p-5 space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-mono-num font-semibold uppercase tracking-wider text-[var(--gs-on-surface-variant)]">
+                    Highlight 0{slideIdx + 1} / 0{SLIDES.length}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      aria-label="Previous slide"
+                      onClick={() => setSlideIdx((i) => (i - 1 + SLIDES.length) % SLIDES.length)}
+                      className="p-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] hover:border-[var(--gs-primary)] transition-colors"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next slide"
+                      onClick={() => setSlideIdx((i) => (i + 1) % SLIDES.length)}
+                      className="p-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] hover:border-[var(--gs-primary)] transition-colors"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-3.5">
+                    <p className="text-[11px] text-[var(--gs-on-surface-variant)]">Catalogue</p>
+                    <p className="font-display text-lg font-bold mt-0.5">{categories.length || 4}+ Categories</p>
+                  </div>
+                  <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-3.5">
+                    <p className="text-[11px] text-[var(--gs-on-surface-variant)]">Rewards</p>
+                    <p className="font-display text-lg font-bold mt-0.5 text-[var(--gs-primary)]">365-Day Cycle</p>
+                  </div>
+                  <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-3.5 col-span-2 flex items-center justify-between">
+                    <div>
+                      <p className="text-[11px] text-[var(--gs-on-surface-variant)]">In-Store Pickup</p>
+                      <p className="font-display text-sm font-bold mt-0.5">Reserve via Cart QR & Pay at Counter</p>
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-[var(--gs-primary)] shrink-0" />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 pt-1">
+                  {SLIDES.map((_, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      aria-label={`Slide ${idx + 1}`}
+                      onClick={() => setSlideIdx(idx)}
+                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                        idx === slideIdx
+                          ? "w-8 bg-[var(--gs-primary)]"
+                          : "w-2 bg-[var(--gs-outline-variant)] hover:bg-[var(--gs-on-surface-variant)]"
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -421,9 +485,6 @@ export default function HomePage() {
               <h2 className="font-display text-lg font-bold">
                 Unlock Common Member Pricing Across Every Brand
               </h2>
-              <p className="text-xs text-[var(--gs-on-surface-variant)]">
-                Memberships are activated instantly at our POS billing counter via Cash, UPI, or Card.
-              </p>
             </div>
             <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--gs-on-surface-variant)]">
               <ShieldCheck className="w-4 h-4 text-[var(--gs-primary)]" />

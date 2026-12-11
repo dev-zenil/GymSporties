@@ -105,6 +105,7 @@ def seed_database(db: Session) -> None:
             "pos.exchange.create",
             "inventory.view",
             "customers.view",
+            "customers.credit.collect",
             "membership.sell",
             "rewards.redeem",
             "cash.shift.open",

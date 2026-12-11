@@ -113,6 +113,43 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+@keyframes gsFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gsFloatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.animate-gs-fade-up {
+  animation: gsFadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-gs-delay-1 {
+  animation: gsFadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+.animate-gs-delay-2 {
+  animation: gsFadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+
+.animate-gs-float {
+  animation: gsFloatSlow 6s ease-in-out infinite;
+}
+
 @media print {
   .no-print {
     display: none !important;

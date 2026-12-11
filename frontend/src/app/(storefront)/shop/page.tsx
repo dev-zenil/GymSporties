@@ -86,29 +86,29 @@ function ShopContent() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 py-6 space-y-6">
-      <div className="space-y-1">
+      <div>
         <h1 className="font-display text-2xl font-bold">Supplement Catalogue</h1>
-        <p className="text-sm text-[var(--gs-on-surface-variant)]">
-          Browse real-time Indiranagar store stock. Add in-stock items to your persistent cart or wishlist out-of-stock SKUs.
-        </p>
       </div>
 
       {/* Filters Bar */}
-      <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4 space-y-3">
-        <div className="flex flex-col md:flex-row gap-3">
-          <div className="relative flex-1">
+      <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-3.5 sm:p-4 space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+          <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--gs-on-surface-variant)]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search supplement, brand, SKU or barcode..."
-              className="w-full pl-9 pr-3 py-2 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-sm focus:outline-none focus:border-[var(--gs-primary)]"
+              className="w-full h-10 pl-9 pr-3 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-sm focus:outline-none focus:border-[var(--gs-primary)]"
             />
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <SlidersHorizontal className="w-4 h-4 text-[var(--gs-on-surface-variant)]" />
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2">
+            <span className="col-span-2 sm:col-span-1 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--gs-on-surface-variant)] sm:mr-1">
+              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+              Price:
+            </span>
             {PRICE_RANGES.map((pr) => {
               const selected = minPrice === pr.min && maxPrice === pr.max;
               return (
@@ -119,10 +119,10 @@ function ShopContent() {
                     setMinPrice(pr.min);
                     setMaxPrice(pr.max);
                   }}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                  className={`h-8 px-3 rounded-[6px] text-xs font-semibold text-center border transition-colors whitespace-nowrap ${
                     selected
                       ? "bg-[var(--gs-primary)] text-[var(--gs-on-primary)] border-[var(--gs-primary)]"
-                      : "bg-[var(--gs-surface-low)] text-[var(--gs-on-surface)] border-[var(--gs-outline-variant)]"
+                      : "bg-[var(--gs-surface-low)] text-[var(--gs-on-surface)] border-[var(--gs-outline-variant)] hover:border-[var(--gs-primary)]"
                   }`}
                 >
                   {pr.label}
@@ -132,14 +132,14 @@ function ShopContent() {
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2 pt-1">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 pt-2 border-t border-[var(--gs-outline-variant)]/60">
           <button
             type="button"
             onClick={() => setCategory("all")}
-            className={`px-3 py-1 rounded-full text-xs font-semibold border ${
+            className={`h-8 px-3 rounded-[6px] text-xs font-semibold text-center border transition-colors whitespace-nowrap ${
               category === "all"
                 ? "bg-[var(--gs-primary)] text-[var(--gs-on-primary)] border-[var(--gs-primary)]"
-                : "bg-[var(--gs-surface-lowest)] border-[var(--gs-outline-variant)]"
+                : "bg-[var(--gs-surface-lowest)] border-[var(--gs-outline-variant)] hover:border-[var(--gs-primary)]"
             }`}
           >
             All Categories
@@ -149,10 +149,10 @@ function ShopContent() {
               key={c.id}
               type="button"
               onClick={() => setCategory(c.slug)}
-              className={`px-3 py-1 rounded-full text-xs font-semibold border ${
+              className={`h-8 px-3 rounded-[6px] text-xs font-semibold text-center border transition-colors truncate ${
                 category === c.slug
                   ? "bg-[var(--gs-primary)] text-[var(--gs-on-primary)] border-[var(--gs-primary)]"
-                  : "bg-[var(--gs-surface-lowest)] border-[var(--gs-outline-variant)]"
+                  : "bg-[var(--gs-surface-lowest)] border-[var(--gs-outline-variant)] hover:border-[var(--gs-primary)]"
               }`}
             >
               {c.name}

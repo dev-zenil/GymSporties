@@ -27,7 +27,7 @@ def build_invoice_pdf_bytes(inv: Invoice, store: Store | None, customer: Custome
     c.drawString(54, height - 78, f"{addr}  |  {store.phone or ''}")
     c.setFont("Helvetica-Bold", 11)
     c.drawRightString(width - 54, height - 62, "TAX INVOICE" if (store and store.is_gst_registered) else "RETAIL INVOICE")
-    if store and store.gstin:
+    if store and store.is_gst_registered and store.gstin:
         c.setFont("Helvetica", 9)
         c.drawRightString(width - 54, height - 78, f"GSTIN: {store.gstin}")
 
@@ -91,9 +91,12 @@ def build_invoice_pdf_bytes(inv: Invoice, store: Store | None, customer: Custome
         ("Subtotal (Regular)", f"INR {inv.subtotal_paise / 100:,.2f}"),
         ("Member Savings", f"- INR {inv.member_savings_paise / 100:,.2f}"),
         ("Discounts", f"- INR {inv.discount_paise / 100:,.2f}"),
-        ("Taxable Value", f"INR {inv.taxable_paise / 100:,.2f}"),
-        ("GST Included", f"INR {inv.tax_paise / 100:,.2f}"),
     ]
+    if store and store.is_gst_registered:
+        rows.extend([
+            ("Taxable Value", f"INR {inv.taxable_paise / 100:,.2f}"),
+            ("GST Included", f"INR {inv.tax_paise / 100:,.2f}"),
+        ])
     c.setFont("Helvetica", 9)
     for label, val in rows:
         c.drawString(305, y, label)

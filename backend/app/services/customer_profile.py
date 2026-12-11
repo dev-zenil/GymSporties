@@ -17,7 +17,6 @@ from app.models.sales import (
     Invoice,
     Payment,
     Return,
-    StoreCreditEntry,
 )
 
 
@@ -81,13 +80,6 @@ def build_staff_customer_profile(db: Session, store_id: uuid.UUID, customer_id: 
         .where(CustomerReceivable.customer_id == c.id)
         .order_by(desc(CustomerReceivable.created_at))
     ).all()
-    store_credit_entries = db.scalars(
-        select(StoreCreditEntry)
-        .where(StoreCreditEntry.customer_id == c.id)
-        .order_by(desc(StoreCreditEntry.created_at))
-    ).all()
-
-    store_credit_paise = sum(e.amount_delta_paise for e in store_credit_entries)
     outstanding_dues_paise = sum(r.outstanding_paise for r in receivables if r.status in {"OPEN", "PARTIAL"})
     total_refunded_paise = sum(r.total_refund_paise for r in returns)
     lifetime_spend_paise = max(
@@ -125,7 +117,6 @@ def build_staff_customer_profile(db: Session, store_id: uuid.UUID, customer_id: 
             "lifetime_member_savings_paise": lifetime_member_savings_paise,
             "invoice_count": len(invoices),
             "return_count": len(returns),
-            "store_credit_paise": store_credit_paise,
             "outstanding_dues_paise": outstanding_dues_paise,
         },
         "memberships": [
@@ -234,15 +225,5 @@ def build_staff_customer_profile(db: Session, store_id: uuid.UUID, customer_id: 
                 "status": r.status,
             }
             for r in receivables
-        ],
-        "store_credit_entries": [
-            {
-                "id": str(sc.id),
-                "amount_delta_paise": sc.amount_delta_paise,
-                "source_type": sc.source_type,
-                "note": sc.note,
-                "created_at": sc.created_at.isoformat(),
-            }
-            for sc in store_credit_entries
         ],
     }

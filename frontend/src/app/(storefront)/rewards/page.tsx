@@ -82,11 +82,8 @@ export default function RewardsPage() {
   return (
     <StorefrontShell>
       <div className="mx-auto max-w-4xl px-4 sm:px-6 py-6 space-y-6">
-        <div className="space-y-1">
+        <div>
           <h1 className="font-display text-2xl font-bold">365-Day Loyalty & Rewards</h1>
-          <p className="text-xs text-[var(--gs-on-surface-variant)]">
-            Eligible product spending (after discounts, tax inclusive; excluding membership fees) unlocks milestone rewards fulfilled in store.
-          </p>
         </div>
 
         {claimBanner && (

@@ -119,9 +119,6 @@ export function PurchasesTab() {
     <div className="space-y-6">
       <div>
         <h2 className="font-display text-lg font-bold">Purchasing, Suppliers & GRN</h2>
-        <p className="text-xs text-[var(--gs-on-surface-variant)]">
-          Manage suppliers, receive new inventory batches (GRN), and settle supplier payables.
-        </p>
       </div>
 
       {msg && (

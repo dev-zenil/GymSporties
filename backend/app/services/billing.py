@@ -423,25 +423,8 @@ def finalize_pos_invoice(
             continue
         method = pay.method.upper()
         if method == "STORE_CREDIT":
-            # Verify store credit balance
-            entries = db.scalars(
-                select(StoreCreditEntry.amount_delta_paise).where(StoreCreditEntry.customer_id == customer_id)
-            ).all()
-            avail_credit = sum(entries)
-            if avail_credit < pay.amount_paise:
-                raise HTTPException(status_code=400, detail="Insufficient store credit balance")
-            db.add(
-                StoreCreditEntry(
-                    store_id=store_id,
-                    customer_id=customer_id,
-                    amount_delta_paise=-pay.amount_paise,
-                    source_type="INVOICE_PAYMENT",
-                    source_id=str(invoice.id),
-                    note=f"Redeemed on {invoice.invoice_number}",
-                )
-            )
-        else:
-            loyalty_eligible_paid_paise += pay.amount_paise
+            raise HTTPException(status_code=400, detail="Store credit system has been disabled")
+        loyalty_eligible_paid_paise += pay.amount_paise
 
         payment_row = Payment(
             store_id=store_id,

@@ -321,7 +321,6 @@ def admin_dashboard(
         "CASH": sum(p.amount_paise for p in range_payments if p.method == "CASH"),
         "UPI": sum(p.amount_paise for p in range_payments if p.method == "UPI"),
         "CARD": sum(p.amount_paise for p in range_payments if p.method == "CARD"),
-        "STORE_CREDIT": sum(p.amount_paise for p in range_payments if p.method == "STORE_CREDIT"),
         "CREDIT_DUE": int(customer_dues_paise),
     }
 
@@ -344,18 +343,49 @@ def admin_dashboard(
 
 @router.get("/sales")
 def list_sales_history(
-    limit: int = Query(default=50, le=200),
+    limit: int = Query(default=100, le=500),
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+    status_filter: str = Query(default="ALL", alias="status"),
+    invoice_type: str = Query(default="ALL"),
+    payment_status: str = Query(default="ALL"),
+    search: str | None = Query(default=None),
     principal: StaffPrincipal = Depends(require_permission("reports.view")),
     db: Session = Depends(get_db),
 ):
-    invoices = db.scalars(
-        select(Invoice)
-        .where(Invoice.store_id == principal.user.store_id)
-        .order_by(desc(Invoice.issued_at))
-        .limit(limit)
-    ).all()
-    cust_ids = {i.customer_id for i in invoices}
+    store = db.get(Store, principal.user.store_id)
+    local_tz = ZoneInfo(store.timezone if store else settings.TIMEZONE)
+    stmt = select(Invoice).where(Invoice.store_id == principal.user.store_id)
+    if status_filter and status_filter.upper() != "ALL":
+        stmt = stmt.where(Invoice.status == status_filter.upper())
+    if invoice_type and invoice_type.upper() != "ALL":
+        stmt = stmt.where(Invoice.invoice_type == invoice_type.upper())
+    if payment_status.upper() == "CREDIT_DUE":
+        stmt = stmt.where(Invoice.credit_due_paise > 0)
+    elif payment_status.upper() == "PAID":
+        stmt = stmt.where(Invoice.credit_due_paise == 0)
+
+    all_invs = db.scalars(stmt.order_by(desc(Invoice.issued_at))).all()
+    cust_ids = {i.customer_id for i in all_invs}
     cust_map = {c.id: c for c in db.scalars(select(Customer).where(Customer.id.in_(cust_ids))).all()} if cust_ids else {}
+    q = search.strip().lower() if search and search.strip() else None
+
+    invoices = []
+    for i in all_invs:
+        dt_local = (i.issued_at.replace(tzinfo=UTC) if i.issued_at.tzinfo is None else i.issued_at).astimezone(local_tz).date()
+        if start_date and dt_local < start_date:
+            continue
+        if end_date and dt_local > end_date:
+            continue
+        c_obj = cust_map.get(i.customer_id)
+        if q:
+            hay = " ".join(filter(None, [i.invoice_number, c_obj.full_name if c_obj else None, c_obj.mobile if c_obj else None])).lower()
+            if q not in hay:
+                continue
+        invoices.append(i)
+        if len(invoices) >= limit:
+            break
+
     return {
         "sales": [
             {
@@ -493,6 +523,7 @@ def update_customer_staff(
                 )
             )
 
+    cust_label = f"{c.full_name or 'Customer'} ({c.mobile})"
     record_audit(
         db,
         store_id=principal.user.store_id,
@@ -501,8 +532,8 @@ def update_customer_staff(
         action="CUSTOMER_UPDATED",
         entity_type="customer",
         entity_id=str(c.id),
-        reason=f"Updated fields: {', '.join(changes.keys())}" if changes else "Customer record saved",
-        meta={"changes": changes},
+        reason=f"Customer {cust_label} — Updated: {', '.join(changes.keys())}" if changes else f"Customer {cust_label} saved",
+        meta={"customer_name": c.full_name, "customer_mobile": c.mobile, "changes": changes},
     )
     db.commit()
     return {"ok": True, "id": str(c.id)}
@@ -597,6 +628,9 @@ def collect_receivable(
         source_id=str(pay.id),
         note=f"Credit collection ({payload.method.upper()}) for invoice {inv.invoice_number if inv else rec.invoice_id}",
     )
+    cust_obj = db.get(Customer, rec.customer_id)
+    cust_label = f"{cust_obj.full_name or 'Customer'} ({cust_obj.mobile})" if cust_obj else str(rec.customer_id)
+    inv_label = inv.invoice_number if inv else str(rec.invoice_id)
     record_audit(
         db,
         store_id=rec.store_id,
@@ -605,9 +639,11 @@ def collect_receivable(
         action="CREDIT_COLLECTED",
         entity_type="customer_receivable",
         entity_id=str(rec.id),
-        reason=f"Collected via {payload.method.upper()}",
+        reason=f"Customer {cust_label} — Collected INR {payload.amount_paise / 100:.2f} via {payload.method.upper()} ({inv_label})",
         meta={
             "customer_id": str(rec.customer_id),
+            "customer_name": cust_obj.full_name if cust_obj else None,
+            "customer_mobile": cust_obj.mobile if cust_obj else None,
             "invoice_id": str(rec.invoice_id),
             "amount_paise": payload.amount_paise,
             "method": payload.method.upper(),
@@ -1825,7 +1861,7 @@ def export_customers_report(
     membership_status: str = Query(default="ALL"),  # ALL | ACTIVE | NONE
     due_status: str = Query(default="ALL"),  # ALL | HAS_DUE
     search: str | None = Query(default=None),
-    principal: StaffPrincipal = Depends(require_any_permission("reports.export", "customers.view")),
+    principal: StaffPrincipal = Depends(require_permission("customers.import_export")),
     db: Session = Depends(get_db),
 ):
     store = db.get(Store, principal.user.store_id)
@@ -1876,14 +1912,6 @@ def export_customers_report(
             or 0
         )
         lifetime_spend = max(0, sum(i.total_paise for i in invs) - refunded)
-        sc_balance = int(
-            db.scalar(
-                select(func.coalesce(func.sum(StoreCreditEntry.amount_delta_paise), 0)).where(
-                    StoreCreditEntry.customer_id == c.id
-                )
-            )
-            or 0
-        )
         joined_dt = c.created_at.replace(tzinfo=UTC) if c.created_at.tzinfo is None else c.created_at
         rows.append({
             "name": c.full_name or "Customer",
@@ -1895,7 +1923,6 @@ def export_customers_report(
             "lifetime_spend_paise": lifetime_spend,
             "loyalty_spend_paise": cycle.eligible_spend_paise if cycle else 0,
             "dues_paise": dues,
-            "store_credit_paise": sc_balance,
             "joined": joined_dt.astimezone(local_tz).strftime("%Y-%m-%d %H:%M:%S"),
         })
 
@@ -1905,7 +1932,7 @@ def export_customers_report(
         w.writerow([
             "Customer Name", "Mobile", "Email", "Plan", "Plan Expiry",
             "Invoices", "Lifetime Spend (INR)", "365d Loyalty Spend (INR)",
-            "Credit Due (INR)", "Store Credit (INR)", "Joined Timestamp",
+            "Credit Due (INR)", "Joined Timestamp",
         ])
         for r in rows:
             w.writerow([
@@ -1918,7 +1945,6 @@ def export_customers_report(
                 f"{r['lifetime_spend_paise'] / 100:.2f}",
                 f"{r['loyalty_spend_paise'] / 100:.2f}",
                 f"{r['dues_paise'] / 100:.2f}",
-                f"{r['store_credit_paise'] / 100:.2f}",
                 r["joined"],
             ])
         buf.seek(0)
@@ -1935,7 +1961,7 @@ def export_customers_report(
         ws.append([
             "Customer Name", "Mobile", "Email", "Plan", "Plan Expiry",
             "Invoices", "Lifetime Spend (INR)", "365d Loyalty Spend (INR)",
-            "Credit Due (INR)", "Store Credit (INR)", "Joined Timestamp",
+            "Credit Due (INR)", "Joined Timestamp",
         ])
         for r in rows:
             ws.append([
@@ -1948,10 +1974,9 @@ def export_customers_report(
                 round(r["lifetime_spend_paise"] / 100, 2),
                 round(r["loyalty_spend_paise"] / 100, 2),
                 round(r["dues_paise"] / 100, 2),
-                round(r["store_credit_paise"] / 100, 2),
                 r["joined"],
             ])
-        _format_xlsx_sheet(ws, text_cols={2}, min_widths={1: 20, 2: 18, 5: 14, 11: 22})
+        _format_xlsx_sheet(ws, text_cols={2}, min_widths={1: 20, 2: 18, 5: 14, 10: 22})
         out = io.BytesIO()
         wb.save(out)
         out.seek(0)
@@ -1972,7 +1997,7 @@ def export_customers_report(
         ),
         Spacer(1, 12),
     ]
-    table_data = [["Customer", "Mobile", "Plan", "Bills", "Lifetime (INR)", "365d Loyalty", "Credit Due", "Store Credit", "Joined"]]
+    table_data = [["Customer", "Mobile", "Plan", "Bills", "Lifetime (INR)", "365d Loyalty", "Credit Due", "Joined"]]
     for r in rows:
         table_data.append([
             r["name"][:22],
@@ -1982,16 +2007,15 @@ def export_customers_report(
             f"{r['lifetime_spend_paise'] / 100:,.2f}",
             f"{r['loyalty_spend_paise'] / 100:,.2f}",
             f"{r['dues_paise'] / 100:,.2f}",
-            f"{r['store_credit_paise'] / 100:,.2f}",
             r["joined"],
         ])
     tot_spend = sum(r["lifetime_spend_paise"] for r in rows)
     tot_dues = sum(r["dues_paise"] for r in rows)
     table_data.append([
-        "TOTAL", "", f"{len(rows)} customers", "", f"{tot_spend / 100:,.2f}", "", f"{tot_dues / 100:,.2f}", "", "",
+        "TOTAL", "", f"{len(rows)} customers", "", f"{tot_spend / 100:,.2f}", "", f"{tot_dues / 100:,.2f}", "",
     ])
 
-    t = Table(table_data, colWidths=[110, 88, 86, 40, 76, 76, 72, 72, 92], repeatRows=1)
+    t = Table(table_data, colWidths=[125, 92, 92, 42, 82, 82, 80, 105], repeatRows=1)
     t.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#005454")),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
@@ -2000,7 +2024,7 @@ def export_customers_report(
         ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#BEC9C8")),
         ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#F0F4F3")),
         ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
-        ("ALIGN", (3, 1), (7, -1), "RIGHT"),
+        ("ALIGN", (3, 1), (6, -1), "RIGHT"),
         ("TOPPADDING", (0, 0), (-1, -1), 5),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
     ]))

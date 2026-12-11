@@ -97,9 +97,6 @@ export default function AdminSalesPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-lg font-bold">Sales & Membership Invoices</h2>
-            <p className="text-xs text-[var(--gs-on-surface-variant)]">
-              Click any customer name to inspect their full Admin/POS profile, purchase history, and dues.
-            </p>
           </div>
           {hasPerm("reports.export") && (
             <div className="flex flex-wrap gap-1.5">

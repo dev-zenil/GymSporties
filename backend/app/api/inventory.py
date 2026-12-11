@@ -196,6 +196,42 @@ def list_stock_locations(
     }
 
 
+class ProductFullUpdatePayload(BaseModel):
+    name: str | None = None
+    slug: str | None = None
+    brand_name: str | None = None
+    category_id: uuid.UUID | None = None
+    short_tagline: str | None = None
+    description: str | None = None
+    ingredients: str | None = None
+    hsn_code: str | None = None
+    gst_rate_bps: int | None = None
+    is_tax_inclusive: bool | None = None
+    is_featured: bool | None = None
+    image_url: str | None = None
+    is_active: bool | None = None
+    variant_sku: str | None = None
+    variant_name: str | None = None
+    size_label: str | None = None
+    flavour_label: str | None = None
+    barcode: str | None = None
+    mrp_paise: int | None = None
+    regular_price_paise: int | None = None
+    member_price_paise: int | None = None
+    low_stock_threshold: int | None = None
+    estimated_restock_date: date | None = None
+
+
+class BulkInventoryActionPayload(BaseModel):
+    variant_ids: list[uuid.UUID]
+    action: str  # UPDATE | ACTIVATE | DEACTIVATE | DELETE
+    category_id: uuid.UUID | None = None
+    gst_rate_bps: int | None = None
+    low_stock_threshold: int | None = None
+    regular_price_paise: int | None = None
+    member_price_paise: int | None = None
+
+
 @router.get("/overview")
 def inventory_overview(
     principal: StaffPrincipal = Depends(require_permission("inventory.view")),
@@ -204,10 +240,15 @@ def inventory_overview(
     today = store_today()
     variants = db.scalars(
         select(ProductVariant)
-        .options(joinedload(ProductVariant.product))
+        .options(
+            joinedload(ProductVariant.product).joinedload(Product.brand),
+            joinedload(ProductVariant.product).joinedload(Product.category),
+            joinedload(ProductVariant.product).joinedload(Product.image),
+            joinedload(ProductVariant.barcodes),
+        )
         .where(ProductVariant.store_id == principal.user.store_id)
         .order_by(asc(ProductVariant.sku))
-    ).all()
+    ).unique().all()
     locs = db.scalars(select(StockLocation).where(StockLocation.store_id == principal.user.store_id)).all()
     loc_type_by_id = {l.id: l.location_type for l in locs}
 
@@ -275,13 +316,30 @@ def inventory_overview(
                     "threshold": v.low_stock_threshold,
                 }
             )
+        p = v.product
         items.append(
             {
                 "variant_id": str(v.id),
                 "product_id": str(v.product_id),
                 "sku": v.sku,
-                "product_name": v.product.name if v.product else v.name,
+                "product_name": p.name if p else v.name,
+                "slug": p.slug if p else "",
+                "brand_name": p.brand.name if (p and p.brand) else None,
+                "category_id": str(p.category_id) if (p and p.category_id) else None,
+                "category_name": p.category.name if (p and p.category) else None,
+                "short_tagline": p.short_tagline if p else None,
+                "description": p.description if p else None,
+                "ingredients": p.ingredients if p else None,
+                "hsn_code": p.hsn_code if p else None,
+                "gst_rate_bps": p.gst_rate_bps if p else 0,
+                "is_tax_inclusive": p.is_tax_inclusive if p else True,
+                "is_featured": p.is_featured if p else False,
+                "image_url": p.image.url if (p and p.image) else None,
+                "is_active": bool(v.is_active and (p.is_active if p else True)),
                 "variant_name": v.name,
+                "size_label": v.size_label,
+                "flavour_label": v.flavour_label,
+                "barcode": v.barcodes[0].barcode if v.barcodes else None,
                 "mrp_paise": v.mrp_paise,
                 "regular_price_paise": v.regular_price_paise,
                 "member_price_paise": v.member_price_paise,
@@ -545,6 +603,214 @@ def update_variant_prices(
     )
     db.commit()
     return {"ok": True}
+
+
+@router.patch("/variants/{variant_id}")
+def update_full_product_variant(
+    variant_id: uuid.UUID,
+    payload: ProductFullUpdatePayload,
+    principal: StaffPrincipal = Depends(require_permission("inventory.manage")),
+    db: Session = Depends(get_db),
+):
+    variant = db.scalar(
+        select(ProductVariant)
+        .options(joinedload(ProductVariant.product).joinedload(Product.image), joinedload(ProductVariant.barcodes))
+        .where(ProductVariant.id == variant_id)
+    )
+    if not variant or variant.store_id != principal.user.store_id:
+        raise HTTPException(status_code=404, detail="Variant not found")
+    product = variant.product
+    if not product:
+        raise HTTPException(status_code=404, detail="Parent product not found")
+
+    if payload.variant_sku is not None:
+        clean_sku = payload.variant_sku.strip()
+        if clean_sku != variant.sku:
+            dup = db.scalar(select(ProductVariant).where(ProductVariant.sku == clean_sku, ProductVariant.id != variant.id))
+            if dup:
+                raise HTTPException(status_code=409, detail=f"SKU '{clean_sku}' already exists")
+            variant.sku = clean_sku
+    if payload.slug is not None:
+        clean_slug = payload.slug.strip().lower()
+        if clean_slug and clean_slug != product.slug:
+            dup_s = db.scalar(select(Product).where(Product.slug == clean_slug, Product.id != product.id))
+            if dup_s:
+                raise HTTPException(status_code=409, detail=f"Slug '{clean_slug}' already exists")
+            product.slug = clean_slug
+
+    if payload.name is not None:
+        product.name = payload.name.strip()
+    if payload.brand_name is not None:
+        clean_brand = payload.brand_name.strip()
+        if clean_brand:
+            brand = db.scalar(select(Brand).where(Brand.name == clean_brand))
+            if not brand:
+                brand = Brand(name=clean_brand, slug=clean_brand.lower().replace(" ", "-"))
+                db.add(brand)
+                db.flush()
+            product.brand_id = brand.id
+        else:
+            product.brand_id = None
+    if payload.category_id is not None:
+        cat = db.get(Category, payload.category_id)
+        if not cat:
+            raise HTTPException(status_code=404, detail="Category not found")
+        product.category_id = cat.id
+    if payload.short_tagline is not None:
+        product.short_tagline = payload.short_tagline.strip() or None
+    if payload.description is not None:
+        product.description = payload.description.strip() or None
+    if payload.ingredients is not None:
+        product.ingredients = payload.ingredients.strip() or None
+    if payload.hsn_code is not None:
+        product.hsn_code = payload.hsn_code.strip() or None
+    if payload.gst_rate_bps is not None:
+        product.gst_rate_bps = max(0, payload.gst_rate_bps)
+    if payload.is_tax_inclusive is not None:
+        product.is_tax_inclusive = payload.is_tax_inclusive
+    if payload.is_featured is not None:
+        product.is_featured = payload.is_featured
+    if payload.is_active is not None:
+        product.is_active = payload.is_active
+        variant.is_active = payload.is_active
+
+    if payload.image_url is not None:
+        clean_url = payload.image_url.strip()
+        if clean_url:
+            if product.image:
+                product.image.url = clean_url
+            else:
+                db.add(ProductImage(product_id=product.id, url=clean_url, alt_text=product.name))
+        elif product.image:
+            db.delete(product.image)
+
+    if payload.variant_name is not None:
+        variant.name = payload.variant_name.strip()
+    if payload.size_label is not None:
+        variant.size_label = payload.size_label.strip() or None
+    if payload.flavour_label is not None:
+        variant.flavour_label = payload.flavour_label.strip() or None
+    if payload.low_stock_threshold is not None:
+        variant.low_stock_threshold = max(0, payload.low_stock_threshold)
+    if payload.estimated_restock_date is not None:
+        variant.estimated_restock_date = payload.estimated_restock_date
+
+    if payload.barcode is not None:
+        clean_bc = payload.barcode.strip()
+        if clean_bc:
+            dup_bc = db.scalar(
+                select(VariantBarcode).where(VariantBarcode.barcode == clean_bc, VariantBarcode.variant_id != variant.id)
+            )
+            if dup_bc:
+                raise HTTPException(status_code=409, detail=f"Barcode '{clean_bc}' already assigned to another SKU")
+            if variant.barcodes:
+                variant.barcodes[0].barcode = clean_bc
+            else:
+                db.add(VariantBarcode(variant_id=variant.id, barcode=clean_bc, is_primary=True))
+
+    if (
+        payload.mrp_paise is not None
+        or payload.regular_price_paise is not None
+        or payload.member_price_paise is not None
+    ):
+        variant.mrp_paise = payload.mrp_paise if payload.mrp_paise is not None else variant.mrp_paise
+        variant.regular_price_paise = (
+            payload.regular_price_paise if payload.regular_price_paise is not None else variant.regular_price_paise
+        )
+        variant.member_price_paise = (
+            payload.member_price_paise if payload.member_price_paise is not None else variant.member_price_paise
+        )
+        db.add(
+            PriceHistory(
+                variant_id=variant.id,
+                mrp_paise=variant.mrp_paise,
+                regular_price_paise=variant.regular_price_paise,
+                member_price_paise=variant.member_price_paise,
+                changed_by_user_id=principal.user.id,
+                reason="Full product edit",
+            )
+        )
+
+    record_audit(
+        db,
+        store_id=principal.user.store_id,
+        actor_type="STAFF",
+        actor_id=str(principal.user.id),
+        action="PRODUCT_UPDATED",
+        entity_type="product_variant",
+        entity_id=str(variant.id),
+        reason=f"Updated {product.name} ({variant.sku})",
+    )
+    db.commit()
+    return {"ok": True, "variant_id": str(variant.id)}
+
+
+@router.post("/bulk-action")
+def bulk_inventory_action(
+    payload: BulkInventoryActionPayload,
+    principal: StaffPrincipal = Depends(require_permission("inventory.manage")),
+    db: Session = Depends(get_db),
+):
+    if not payload.variant_ids:
+        raise HTTPException(status_code=400, detail="Select at least one product variant")
+    action = payload.action.upper()
+    if action not in {"UPDATE", "ACTIVATE", "DEACTIVATE", "DELETE"}:
+        raise HTTPException(status_code=400, detail="Unsupported bulk action")
+
+    variants = db.scalars(
+        select(ProductVariant)
+        .options(joinedload(ProductVariant.product))
+        .where(ProductVariant.store_id == principal.user.store_id, ProductVariant.id.in_(payload.variant_ids))
+    ).unique().all()
+
+    from app.models.sales import InvoiceItem
+
+    affected = 0
+    deleted = 0
+    archived = 0
+    for v in variants:
+        affected += 1
+        if action == "ACTIVATE":
+            v.is_active = True
+            if v.product:
+                v.product.is_active = True
+        elif action == "DEACTIVATE":
+            v.is_active = False
+        elif action == "UPDATE":
+            if payload.category_id and v.product:
+                v.product.category_id = payload.category_id
+            if payload.gst_rate_bps is not None and v.product:
+                v.product.gst_rate_bps = max(0, payload.gst_rate_bps)
+            if payload.low_stock_threshold is not None:
+                v.low_stock_threshold = max(0, payload.low_stock_threshold)
+            if payload.regular_price_paise is not None:
+                v.regular_price_paise = payload.regular_price_paise
+            if payload.member_price_paise is not None:
+                v.member_price_paise = payload.member_price_paise
+        elif action == "DELETE":
+            has_sales = db.scalar(select(InvoiceItem.id).where(InvoiceItem.variant_id == v.id).limit(1))
+            has_moves = db.scalar(select(StockMovement.id).where(StockMovement.variant_id == v.id).limit(1))
+            if has_sales or has_moves:
+                v.is_active = False
+                if v.product:
+                    v.product.is_active = False
+                archived += 1
+            else:
+                db.delete(v)
+                deleted += 1
+
+    record_audit(
+        db,
+        store_id=principal.user.store_id,
+        actor_type="STAFF",
+        actor_id=str(principal.user.id),
+        action=f"INVENTORY_BULK_{action}",
+        entity_type="product_variant",
+        entity_id=",".join(str(x) for x in payload.variant_ids[:5]),
+        reason=f"Bulk {action} on {affected} variant(s) (deleted={deleted}, archived={archived})",
+    )
+    db.commit()
+    return {"ok": True, "affected": affected, "deleted": deleted, "archived": archived}
 
 
 @router.post("/transfers")
