@@ -1,4 +1,5 @@
 from functools import lru_cache
+import os
 from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -30,8 +31,18 @@ class Settings(BaseSettings):
         return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
 
     @property
+    def sqlalchemy_database_url(self) -> str:
+        url = self.DATABASE_URL
+        if url.startswith("postgres://"):
+            return "postgresql+psycopg://" + url[len("postgres://") :]
+        if url.startswith("postgresql://"):
+            return "postgresql+psycopg://" + url[len("postgresql://") :]
+        return url
+
+    @property
     def storage_path(self) -> Path:
-        p = Path(self.STORAGE_DIR)
+        raw = "/tmp/storage" if (os.getenv("VERCEL") and self.STORAGE_DIR == "./storage") else self.STORAGE_DIR
+        p = Path(raw)
         p.mkdir(parents=True, exist_ok=True)
         return p
 
