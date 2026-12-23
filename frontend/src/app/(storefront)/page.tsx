@@ -157,8 +157,8 @@ export default function HomePage() {
     <StorefrontShell>
       <div className="mx-auto max-w-[1280px] px-4 sm:px-8 py-6 sm:py-10 space-y-8 sm:space-y-12">
         {/* Hero: Your Purchase Progress */}
-        <section className="rounded-[24px] border border-[#313030] bg-[#121212] p-6 sm:p-10 animate-gs-fade-up">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+        <section className="rounded-[20px] sm:rounded-[24px] border border-[#313030] bg-[#121212] p-5 sm:p-10 animate-gs-fade-up">
+          <div className="flex flex-col-reverse lg:flex-row lg:items-center justify-between gap-6 sm:gap-8">
             <div className="space-y-4 max-w-xl">
               <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#FFB70F]">
                 <Award className="w-4 h-4" />
@@ -318,7 +318,7 @@ export default function HomePage() {
               No matching supplements found.
             </div>
           ) : (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-6">
               {filteredProducts.slice(0, 8).map((prod) => (
                 <StorefrontProductCard
                   key={prod.id}
@@ -331,6 +331,14 @@ export default function HomePage() {
               ))}
             </div>
           )}
+
+          <Link
+            href="/shop"
+            className="sm:hidden w-full h-11 rounded-full border border-[#313030] bg-[#121212] text-xs font-semibold text-white inline-flex items-center justify-center gap-2 hover:border-[#FFB70F] transition-colors"
+          >
+            <Store className="w-4 h-4 text-[#FFB70F]" />
+            <span>Explore Full Store Catalogue</span>
+          </Link>
         </section>
 
         {/* Physical Store Pickup Banner */}

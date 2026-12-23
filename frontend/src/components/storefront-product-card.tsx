@@ -118,11 +118,11 @@ export function StorefrontProductCard({
   };
 
   return (
-    <div className="group rounded-[16px] border border-[#313030] bg-[#121212] p-3.5 sm:p-4 flex flex-col justify-between gap-3.5 hover:border-[#FFB70F]/70 transition-colors duration-150">
-      <div className="space-y-3">
+    <div className="group min-w-0 rounded-[14px] sm:rounded-[16px] border border-[#313030] bg-[#121212] p-2.5 sm:p-4 flex flex-col justify-between gap-2.5 sm:gap-3.5 hover:border-[#FFB70F]/70 transition-colors duration-150">
+      <div className="space-y-2.5 sm:space-y-3 min-w-0">
         <Link
           href={`/products/${product.slug}`}
-          className="relative block aspect-[4/3] w-full rounded-[12px] overflow-hidden bg-[#1C1B1B] border border-[#313030]"
+          className="relative block aspect-square w-full rounded-[10px] sm:rounded-[12px] overflow-hidden bg-[#1C1B1B] border border-[#313030]"
         >
           {product.image ? (
             <img
@@ -137,7 +137,7 @@ export function StorefrontProductCard({
           )}
 
           {savePct > 0 && (
-            <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-[#271900]/95 border border-[#FFB70F]/40 text-[#FFB70F] font-mono-num text-[11px] font-bold">
+            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#271900]/95 border border-[#FFB70F]/40 text-[#FFB70F] font-mono-num text-[10px] sm:text-[11px] font-bold">
               Save {savePct}%
             </span>
           )}
@@ -147,7 +147,7 @@ export function StorefrontProductCard({
             disabled={togglingWish}
             onClick={handleToggleWishlist}
             aria-label={isWishlisted ? "Remove from wishlist" : "Save to wishlist"}
-            className={`absolute top-2.5 right-2.5 h-8 w-8 rounded-full border flex items-center justify-center transition-colors ${
+            className={`absolute top-2 right-2 h-7 w-7 sm:h-8 sm:w-8 rounded-full border flex items-center justify-center transition-colors ${
               isWishlisted
                 ? "bg-[#FFB70F] border-[#FFB70F] text-black"
                 : "bg-black/75 border-[#313030] text-white hover:border-[#FFB70F]"
@@ -157,21 +157,21 @@ export function StorefrontProductCard({
           </button>
         </Link>
 
-        <div className="space-y-1">
-          <p className="text-[11px] font-semibold text-[#ADABAA] uppercase tracking-wider truncate">
+        <div className="space-y-0.5 sm:space-y-1 min-w-0">
+          <p className="text-[10px] sm:text-[11px] font-semibold text-[#ADABAA] uppercase tracking-wider truncate">
             {product.brand?.name || "Gym Sporties"}
           </p>
           <Link href={`/products/${product.slug}`} className="block">
-            <h3 className="font-display font-bold text-base leading-snug text-white group-hover:text-[#FFB70F] transition-colors line-clamp-1">
+            <h3 className="font-display font-bold text-sm sm:text-base leading-snug text-white group-hover:text-[#FFB70F] transition-colors line-clamp-1">
               {product.name}
             </h3>
           </Link>
-          <p className="text-xs text-[#ADABAA] line-clamp-1">{v.name}</p>
+          <p className="text-[11px] sm:text-xs text-[#ADABAA] line-clamp-1">{v.name}</p>
         </div>
 
-        <div className="space-y-1">
-          <div className="flex items-baseline gap-2 flex-wrap">
-            <span className="font-mono-num text-lg font-bold text-white">
+        <div className="space-y-0.5 sm:space-y-1">
+          <div className="flex items-baseline gap-1.5 sm:gap-2 flex-wrap">
+            <span className="font-mono-num text-base sm:text-lg font-bold text-white">
               {formatINR(activePrice)}
             </span>
             {v.mrp_paise > activePrice && (
@@ -220,7 +220,7 @@ export function StorefrontProductCard({
             type="button"
             disabled={adding}
             onClick={handleAddToCart}
-            className="w-full h-10 rounded-full bg-[#FFB70F] text-black text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-[#E09F00] transition-colors disabled:opacity-60"
+            className="w-full h-9 sm:h-10 rounded-full bg-[#FFB70F] text-black text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-[#E09F00] transition-colors disabled:opacity-60"
           >
             {addedFeedback ? (
               <>

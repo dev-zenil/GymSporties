@@ -76,11 +76,11 @@ export function StorefrontShell({ children }: { children: React.ReactNode }) {
                 alt="Gym Sporties"
                 className="h-9 w-9 rounded-[8px] object-cover border border-[#313030] bg-black shrink-0"
               />
-              <div className="leading-tight">
-                <span className="font-display font-bold text-base sm:text-lg tracking-wide uppercase block text-white">
-                  GS <span className="text-[#FFB70F]">Gym Sporties</span>
+              <div className="leading-tight min-w-0">
+                <span className="font-display font-bold text-sm sm:text-lg tracking-wide uppercase block text-white truncate">
+                  <span className="text-[#FFB70F]">Gym Sporties</span>
                 </span>
-                <span className="text-[10px] font-semibold tracking-[0.12em] uppercase text-[#FFB70F] block">
+                <span className="hidden sm:block text-[10px] font-semibold tracking-[0.12em] uppercase text-[#FFB70F]">
                   Store Pickup &amp; Loyalty
                 </span>
               </div>
@@ -132,10 +132,11 @@ export function StorefrontShell({ children }: { children: React.ReactNode }) {
 
             <Link
               href="/cart"
-              className="inline-flex h-9 items-center gap-2 px-3.5 rounded-full border border-[#313030] bg-[#121212] text-xs font-semibold text-white hover:border-[#FFB70F] transition-colors"
+              aria-label="Cart"
+              className="relative inline-flex h-9 items-center gap-2 px-2.5 sm:px-3.5 rounded-full border border-[#313030] bg-[#121212] text-xs font-semibold text-white hover:border-[#FFB70F] transition-colors shrink-0"
             >
               <ShoppingBag className="w-4 h-4 text-[#FFB70F]" />
-              <span>Cart</span>
+              <span className="hidden sm:inline">Cart</span>
               {activeCartCount > 0 && (
                 <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#FFB70F] text-black font-mono-num text-[10px] font-bold flex items-center justify-center">
                   {activeCartCount}

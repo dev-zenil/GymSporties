@@ -23,7 +23,7 @@ type TabKey = "profile" | "membership" | "invoices" | "wishlist" | "notification
 
 export default function ProfilePage() {
   const { profile, loading: authLoading, refresh, logout } = useCustomerAuth();
-  const [tab, setTab] = useState<TabKey>("profile");
+  const [tab, setTab] = useState<TabKey>("wishlist");
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -73,6 +73,11 @@ export default function ProfilePage() {
     Array<{ id: string; channel: string; event_key: string; status: string; created_at: string }>
   >([]);
 
+  const [loyaltyMini, setLoyaltyMini] = useState<{
+    active_cycle: { eligible_spend_paise: number } | null;
+    next_milestone: { threshold_paise: number } | null;
+  } | null>(null);
+
   const loadSubData = useCallback(async () => {
     if (!profile) return;
     setFullName(profile.full_name || "");
@@ -86,6 +91,7 @@ export default function ProfilePage() {
       apiFetch<typeof invoicesData>("/api/me/invoices").then(setInvoicesData).catch(() => {}),
       apiFetch<{ items: typeof wishlist }>("/api/me/wishlist").then((r) => setWishlist(r.items)).catch(() => {}),
       apiFetch<{ notifications: typeof notifications }>("/api/me/notifications").then((r) => setNotifications(r.notifications)).catch(() => {}),
+      apiFetch<typeof loyaltyMini>("/api/me/loyalty").then(setLoyaltyMini).catch(() => {}),
     ]);
   }, [profile]);
 
@@ -192,75 +198,139 @@ export default function ProfilePage() {
         </div>
 
         {authLoading ? (
-          <div className="p-6 text-sm">Loading account...</div>
+          <div className="p-6 text-sm text-[#ADABAA]">Loading account...</div>
         ) : !profile ? (
-          <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-8 text-center space-y-3">
-            <User className="w-8 h-8 mx-auto text-[var(--gs-primary)]" />
-            <p className="font-display font-semibold">Sign in to access your profile, membership & invoices</p>
+          <div className="rounded-[20px] border border-[#313030] bg-[#121212] p-8 text-center space-y-3">
+            <User className="w-8 h-8 mx-auto text-[#FFB70F]" />
+            <p className="font-display font-semibold text-white">Sign in to access your profile, membership &amp; invoices</p>
             <Link
               href="/login?next=/profile"
-              className="inline-flex items-center px-4 py-2 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] text-sm font-semibold"
+              className="inline-flex items-center h-11 px-6 rounded-full bg-[#FFB70F] text-black text-sm font-bold"
             >
               Sign in with OTP
             </Link>
           </div>
         ) : (
-          <>
-            {/* Quick Balance Strip */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4">
-                <p className="text-[11px] text-[var(--gs-on-surface-variant)]">Active Plan</p>
-                <p className="font-display font-bold text-sm mt-0.5 text-[var(--gs-primary)]">
-                  {membership?.active_membership ? membership.active_membership.plan_name : "Standard"}
-                </p>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left Column: Member Sidebar Card */}
+            <aside className="lg:col-span-4 rounded-[20px] border border-[#313030] bg-[#121212] p-5 space-y-5">
+              <div className="flex items-center gap-3.5">
+                <span className="h-14 w-14 rounded-full bg-[#FFB70F] text-black flex items-center justify-center font-display font-bold text-lg shrink-0">
+                  {(profile.full_name || "GS").slice(0, 2).toUpperCase()}
+                </span>
+                <div className="min-w-0">
+                  <h2 className="font-display text-xl font-bold text-white truncate">
+                    {profile.full_name || "Member"}
+                  </h2>
+                  <p className="font-mono-num text-xs text-[#ADABAA] truncate">
+                    {profile.mobile} · {membership?.active_membership ? membership.active_membership.plan_name : "Standard"}
+                  </p>
+                </div>
               </div>
-              <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4">
-                <p className="text-[11px] text-[var(--gs-on-surface-variant)]">Total Saved</p>
-                <p className="font-mono-num font-bold text-sm mt-0.5">
-                  {formatINR(membership?.total_member_savings_paise ?? 0)}
-                </p>
-              </div>
-              <div className="rounded-[16px] border border-[#313030] bg-[#121212] p-4">
-                <p className="text-[11px] text-[#ADABAA]">Invoices</p>
-                <p className="font-mono-num font-bold text-sm mt-0.5 text-[#2DD881]">
-                  {invoicesData?.invoices.length ?? 0} receipts
-                </p>
-              </div>
-              <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4">
-                <p className="text-[11px] text-[var(--gs-on-surface-variant)]">Credit Balance Due</p>
-                <p className="font-mono-num font-bold text-sm mt-0.5 text-[var(--gs-secondary)]">
-                  {formatINR(profile.outstanding_dues_paise)}
-                </p>
-              </div>
-            </div>
 
-            {/* Clean Segmented Tab Navigation */}
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {[
-                { key: "profile", label: "Details & Preferences", icon: User },
-                { key: "membership", label: "Membership", icon: CreditCard },
-                { key: "invoices", label: "Invoices & Returns", icon: FileText },
-                { key: "wishlist", label: "Wishlist", icon: Bookmark },
-                { key: "notifications", label: "Notices", icon: Bell },
-              ].map((t) => {
-                const Icon = t.icon;
-                return (
+              {/* Mini Loyalty Progress */}
+              <div className="rounded-[14px] border border-[#313030] bg-[#1C1B1B] p-4 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#FFB70F]">
+                    Loyalty Progress
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-[#271900] text-[#FFB70F] font-mono-num text-[10px] font-bold">
+                    {Math.min(
+                      100,
+                      Math.round(
+                        ((loyaltyMini?.active_cycle?.eligible_spend_paise ?? 0) /
+                          Math.max(1, loyaltyMini?.next_milestone?.threshold_paise ?? 1000000)) *
+                          100
+                      )
+                    )}
+                    % Done
+                  </span>
+                </div>
+                <p className="font-mono-num text-sm font-bold text-white">
+                  {formatINR(loyaltyMini?.active_cycle?.eligible_spend_paise ?? 0)} /{" "}
+                  {formatINR(loyaltyMini?.next_milestone?.threshold_paise ?? 1000000)}
+                </p>
+              </div>
+
+              {/* Recent In-Store Receipts */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-white">Recent In-Store Receipts</span>
                   <button
-                    key={t.key}
                     type="button"
-                    onClick={() => setTab(t.key as TabKey)}
-                    className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold shrink-0 border transition-colors ${
-                      tab === t.key
-                        ? "bg-[#FFB70F] text-black border-[#FFB70F]"
-                        : "bg-[#121212] text-[#ADABAA] border-[#313030] hover:text-white"
-                    }`}
+                    onClick={() => setTab("invoices")}
+                    className="text-[11px] font-semibold text-[#FFB70F] hover:underline"
                   >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{t.label}</span>
+                    View all
                   </button>
-                );
-              })}
-            </div>
+                </div>
+                {(invoicesData?.invoices ?? []).slice(0, 2).length === 0 ? (
+                  <p className="text-xs text-[#ADABAA]">No receipts yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {(invoicesData?.invoices ?? []).slice(0, 2).map((inv) => (
+                      <div
+                        key={inv.id}
+                        className="rounded-[12px] border border-[#313030] bg-[#1C1B1B] p-3 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-semibold text-white truncate">#{inv.invoice_number}</p>
+                          <p className="text-[11px] text-[#ADABAA]">{formatDateShort(inv.issued_at)}</p>
+                        </div>
+                        <span className="font-mono-num font-bold text-[#FFB70F] shrink-0">
+                          {formatINR(inv.total_paise)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-[#313030]">
+                <div className="rounded-[12px] bg-[#1C1B1B] p-3">
+                  <p className="text-[10px] text-[#ADABAA]">Total Saved</p>
+                  <p className="font-mono-num font-bold text-white mt-0.5">
+                    {formatINR(membership?.total_member_savings_paise ?? 0)}
+                  </p>
+                </div>
+                <div className="rounded-[12px] bg-[#1C1B1B] p-3">
+                  <p className="text-[10px] text-[#ADABAA]">Balance Due</p>
+                  <p className="font-mono-num font-bold text-[#FFB70F] mt-0.5">
+                    {formatINR(profile.outstanding_dues_paise)}
+                  </p>
+                </div>
+              </div>
+            </aside>
+
+            {/* Right Column: Tabs + Content */}
+            <div className="lg:col-span-8 space-y-5 min-w-0">
+              {/* Clean Segmented Tab Navigation */}
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {[
+                  { key: "wishlist", label: "Wishlist", icon: Bookmark },
+                  { key: "invoices", label: "Invoices & Returns", icon: FileText },
+                  { key: "profile", label: "Details & Preferences", icon: User },
+                  { key: "membership", label: "Membership", icon: CreditCard },
+                  { key: "notifications", label: "Notices", icon: Bell },
+                ].map((t) => {
+                  const Icon = t.icon;
+                  return (
+                    <button
+                      key={t.key}
+                      type="button"
+                      onClick={() => setTab(t.key as TabKey)}
+                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold shrink-0 border transition-colors ${
+                        tab === t.key
+                          ? "bg-[#FFB70F] text-black border-[#FFB70F]"
+                          : "bg-[#121212] text-[#ADABAA] border-[#313030] hover:text-white"
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{t.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
 
             {tab === "profile" && (
               <div className="space-y-6">
@@ -493,32 +563,57 @@ export default function ProfilePage() {
             )}
 
             {tab === "wishlist" && (
-              <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] divide-y divide-[var(--gs-outline-variant)]">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-display text-xl font-bold text-white">Saved Wishlist</h3>
+                  <span className="font-mono-num text-xs text-[#ADABAA]">
+                    {wishlist.length} items
+                  </span>
+                </div>
                 {wishlist.length === 0 ? (
-                  <div className="p-6 text-sm text-[var(--gs-on-surface-variant)]">
-                    No out-of-stock items wishlisted.
+                  <div className="rounded-[16px] border border-[#313030] bg-[#121212] p-8 text-center text-sm text-[#ADABAA]">
+                    No items saved in your wishlist yet.
                   </div>
                 ) : (
-                  wishlist.map((w) => (
-                    <div key={w.variant_id} className="p-4 flex items-center justify-between gap-4">
-                      <div>
-                        <Link href={w.slug ? `/products/${w.slug}` : "/shop"} className="font-semibold text-sm hover:text-[var(--gs-primary)]">
-                          {w.product_name} · {w.variant_name}
-                        </Link>
-                        <p className="text-xs text-[var(--gs-on-surface-variant)]">
-                          SKU {w.sku}
-                          {w.estimated_restock_date ? ` · Est. restock ${formatDateShort(w.estimated_restock_date)}` : ""}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveWishlist(w.variant_id)}
-                        className="text-xs font-semibold text-[var(--gs-error)]"
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {wishlist.map((w) => (
+                      <div
+                        key={w.variant_id}
+                        className="rounded-[16px] border border-[#313030] bg-[#121212] p-4 flex flex-col justify-between gap-3"
                       >
-                        Remove
-                      </button>
-                    </div>
-                  ))
+                        <div className="space-y-1">
+                          <Link
+                            href={w.slug ? `/products/${w.slug}` : "/shop"}
+                            className="font-display font-bold text-base text-white hover:text-[#FFB70F] transition-colors block"
+                          >
+                            {w.product_name}
+                          </Link>
+                          <p className="text-xs text-[#ADABAA]">{w.variant_name}</p>
+                          <p className="font-mono-num text-[11px] text-[#ADABAA]">
+                            SKU {w.sku}
+                            {w.estimated_restock_date
+                              ? ` · Est. restock ${formatDateShort(w.estimated_restock_date)}`
+                              : ""}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 pt-1">
+                          <Link
+                            href={w.slug ? `/products/${w.slug}` : "/shop"}
+                            className="flex-1 h-9 rounded-full bg-[#FFB70F] text-black text-xs font-bold inline-flex items-center justify-center hover:bg-[#E09F00] transition-colors"
+                          >
+                            View Product
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveWishlist(w.variant_id)}
+                            className="h-9 px-3.5 rounded-full border border-[#313030] bg-[#1C1B1B] text-xs font-semibold text-[#FF5449] hover:border-[#FF5449]"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             )}
@@ -542,7 +637,8 @@ export default function ProfilePage() {
                 )}
               </div>
             )}
-          </>
+            </div>
+          </div>
         )}
       </div>
 
