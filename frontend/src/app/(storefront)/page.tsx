@@ -73,9 +73,11 @@ export default function HomePage() {
     apiFetch<Array<{ id: string; name: string; slug: string }>>("/api/categories")
       .then(setCategories)
       .catch(() => {});
-    apiFetch<{ items: StorefrontProduct[]; is_active_member?: boolean }>("/api/products?featured=true")
+    apiFetch<{ products?: StorefrontProduct[]; items?: StorefrontProduct[]; is_active_member?: boolean }>(
+      "/api/products?featured=true"
+    )
       .then((res) => {
-        setFeatured(res.items);
+        setFeatured(res.products ?? res.items ?? []);
         setIsActiveMember(Boolean(res.is_active_member));
       })
       .catch(() => {});
@@ -131,7 +133,7 @@ export default function HomePage() {
 
   const filteredProducts = useMemo(() => {
     const q = filterQuery.trim().toLowerCase();
-    return featured.filter((p) => {
+    return (featured || []).filter((p) => {
       const catOk = selectedCategory === "all" || p.category?.slug === selectedCategory;
       const qOk =
         !q ||

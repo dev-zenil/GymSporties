@@ -56,12 +56,12 @@ function ShopContent() {
     if (maxPrice) params.set("maxPrice", maxPrice);
 
     const timer = setTimeout(() => {
-      apiFetch<{ items: StorefrontProduct[]; is_active_member: boolean }>(
+      apiFetch<{ products?: StorefrontProduct[]; items?: StorefrontProduct[]; is_active_member: boolean }>(
         `/api/products?${params.toString()}`
       )
         .then((res) => {
           if (cancelled) return;
-          setProducts(res.items);
+          setProducts(res.products ?? res.items ?? []);
           setIsActiveMember(Boolean(res.is_active_member));
           setLoading(false);
         })
