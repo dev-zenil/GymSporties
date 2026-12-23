@@ -127,7 +127,7 @@ export default function HomePage() {
     targetThreshold > 0 ? Math.min(100, Math.round((currentSpend / targetThreshold) * 100)) : 0;
 
   // Circular SVG ring math
-  const radius = 66;
+  const radius = 84;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - (pct / 100) * circumference;
 
@@ -219,20 +219,20 @@ export default function HomePage() {
             </div>
 
             {/* Circular Progress Ring */}
-            <div className="flex items-center justify-center shrink-0">
-              <div className="relative h-44 w-44 flex items-center justify-center">
-                <svg className="h-44 w-44 -rotate-90" viewBox="0 0 160 160">
+            <div className="flex items-center justify-center shrink-0 lg:pr-4">
+              <div className="relative h-48 w-48 sm:h-56 sm:w-56 flex items-center justify-center">
+                <svg className="h-48 w-48 sm:h-56 sm:w-56 -rotate-90" viewBox="0 0 200 200">
                   <circle
-                    cx="80"
-                    cy="80"
+                    cx="100"
+                    cy="100"
                     r={radius}
                     fill="none"
                     stroke="#313030"
                     strokeWidth="12"
                   />
                   <circle
-                    cx="80"
-                    cy="80"
+                    cx="100"
+                    cy="100"
                     r={radius}
                     fill="none"
                     stroke="#FFB70F"
@@ -243,11 +243,11 @@ export default function HomePage() {
                     className="transition-all duration-700 ease-out"
                   />
                 </svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
-                  <span className="font-mono-num text-xs sm:text-sm font-bold text-white">
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-7">
+                  <span className="font-mono-num text-sm sm:text-[15px] font-bold text-white leading-tight">
                     {formatINR(currentSpend)} / {formatINR(targetThreshold)}
                   </span>
-                  <span className="font-mono-num text-[11px] font-semibold text-[#FFB70F] mt-0.5">
+                  <span className="font-mono-num text-xs font-semibold text-[#FFB70F] mt-1">
                     {pct}% Completed
                   </span>
                 </div>
