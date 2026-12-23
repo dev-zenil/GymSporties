@@ -113,6 +113,45 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Storefront-only Black & Gold Design System */
+.storefront-theme {
+  --gs-background: #000000;
+  --gs-on-background: #ffffff;
+  --gs-surface-lowest: #121212;
+  --gs-surface-low: #1c1b1b;
+  --gs-surface-container: #1c1b1b;
+  --gs-on-surface: #ffffff;
+  --gs-on-surface-variant: #adabaa;
+  --gs-primary: #ffb70f;
+  --gs-on-primary: #000000;
+  --gs-primary-hover: #e09f00;
+  --gs-primary-container: #271900;
+  --gs-on-primary-container: #ffdeaa;
+  --gs-secondary: #ffb70f;
+  --gs-on-secondary: #000000;
+  --gs-outline-variant: #313030;
+  --gs-success: #2dd881;
+  --gs-success-container: rgba(45, 216, 129, 0.14);
+  --gs-on-success-container: #2dd881;
+  --gs-warning: #ffb70f;
+  --gs-warning-container: rgba(255, 183, 15, 0.14);
+  --gs-on-warning-container: #ffb70f;
+  --gs-error: #ff5449;
+  --gs-error-container: rgba(255, 84, 73, 0.14);
+  --gs-on-error-container: #ff5449;
+  background-color: #000000;
+  color: #ffffff;
+}
+
+.storefront-theme .font-display {
+  font-family: var(--font-afacad), var(--font-jakarta), system-ui, sans-serif;
+}
+
+.storefront-theme .font-mono-num {
+  font-family: var(--font-spline-mono), var(--font-source-code), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
 @keyframes gsFadeUp {
   from {
     opacity: 0;

@@ -1,51 +1,101 @@
 "use client";
 
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Award, Home, Moon, ShoppingBag, ShoppingCart, Sun, User } from "lucide-react";
-import { useTheme } from "@/components/theme-provider";
+import { usePathname, useRouter } from "next/navigation";
+import { Award, Heart, Home, Search, ShoppingBag, Store, User } from "lucide-react";
+import { apiFetch } from "@/lib/api";
 import { useCustomerAuth } from "@/lib/use-customer-auth";
 
-const NAV_ITEMS = [
+const DESKTOP_NAV = [
+  { href: "/", label: "Home" },
+  { href: "/shop", label: "Store" },
+  { href: "/rewards", label: "Rewards" },
+  { href: "/profile", label: "Profile" },
+];
+
+const MOBILE_NAV = [
   { href: "/", label: "Home", icon: Home },
-  { href: "/shop", label: "Shop", icon: ShoppingBag },
-  { href: "/cart", label: "Cart", icon: ShoppingCart },
+  { href: "/shop", label: "Store", icon: Store },
   { href: "/rewards", label: "Rewards", icon: Award },
+  { href: "/cart", label: "Cart", icon: ShoppingBag },
   { href: "/profile", label: "Profile", icon: User },
 ];
 
 export function StorefrontShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { theme, toggleTheme } = useTheme();
+  const router = useRouter();
   const { profile } = useCustomerAuth();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [cartCount, setCartCount] = useState(0);
+  const [wishlistCount, setWishlistCount] = useState(0);
+
+  const loadCounts = useCallback(async () => {
+    if (!profile) return;
+    try {
+      const [cartRes, wishRes] = await Promise.all([
+        apiFetch<{ items: Array<{ quantity: number }> }>("/api/me/cart"),
+        apiFetch<{ items: Array<{ variant_id: string }> }>("/api/me/wishlist"),
+      ]);
+      setCartCount(cartRes.items.reduce((sum, it) => sum + (it.quantity || 1), 0));
+      setWishlistCount(wishRes.items.length);
+    } catch {
+      // ignore background badge refresh errors
+    }
+  }, [profile]);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      void loadCounts();
+    });
+    const onRefresh = () => {
+      void loadCounts();
+    };
+    window.addEventListener("gs:storefront-counts", onRefresh);
+    return () => window.removeEventListener("gs:storefront-counts", onRefresh);
+  }, [loadCounts]);
+
+  const activeCartCount = profile ? cartCount : 0;
+  const activeWishlistCount = profile ? wishlistCount : 0;
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    router.push(q ? `/shop?search=${encodeURIComponent(q)}` : "/shop");
+  };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--gs-background)] text-[var(--gs-on-background)]">
-      {/* Desktop / Mobile Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)]">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-6">
-            <Link href="/" className="flex items-center gap-2.5">
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] font-display text-xs font-bold">
-                GS
-              </span>
-              <span className="font-display font-bold text-base tracking-tight">
-                Gym Sporties
-              </span>
+    <div className="storefront-theme min-h-screen flex flex-col bg-[#000000] text-white">
+      {/* Top Navigation */}
+      <header className="sticky top-0 z-30 border-b border-[#1C1B1B] bg-[#000000]/95 backdrop-blur-md">
+        <div className="mx-auto max-w-[1280px] px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-8 min-w-0">
+            <Link href="/" className="flex items-center gap-3 shrink-0">
+              <img
+                src="/gs-logo.jpg"
+                alt="Gym Sporties"
+                className="h-9 w-9 rounded-[8px] object-cover border border-[#313030] bg-black shrink-0"
+              />
+              <div className="leading-tight">
+                <span className="font-display font-bold text-base sm:text-lg tracking-wide uppercase block text-white">
+                  GS <span className="text-[#FFB70F]">Gym Sporties</span>
+                </span>
+                <span className="text-[10px] font-semibold tracking-[0.12em] uppercase text-[#FFB70F] block">
+                  Store Pickup &amp; Loyalty
+                </span>
+              </div>
             </Link>
 
-            <nav className="hidden md:flex items-center gap-1">
-              {NAV_ITEMS.map((item) => {
+            <nav className="hidden md:flex items-center gap-6">
+              {DESKTOP_NAV.map((item) => {
                 const active =
                   item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`px-3 py-1.5 rounded-[6px] text-sm font-medium transition-colors duration-100 ${
-                      active
-                        ? "bg-[var(--gs-primary)] text-[var(--gs-on-primary)]"
-                        : "text-[var(--gs-on-surface-variant)] hover:bg-[var(--gs-surface-low)]"
+                    className={`text-sm font-semibold transition-colors duration-150 ${
+                      active ? "text-[#FFB70F]" : "text-[#ADABAA] hover:text-white"
                     }`}
                   >
                     {item.label}
@@ -55,31 +105,59 @@ export function StorefrontShell({ children }: { children: React.ReactNode }) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label="Toggle light or dark mode"
-              className="p-2 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-[var(--gs-on-surface)] hover:bg-[var(--gs-surface-container)] transition-colors duration-100"
+          <div className="flex items-center gap-2.5">
+            <form onSubmit={handleSearchSubmit} className="hidden lg:block relative w-64">
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#ADABAA]" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search supplements..."
+                className="w-full h-9 pl-10 pr-4 rounded-full border border-[#313030] bg-[#121212] text-xs text-white placeholder:text-[#ADABAA] focus:outline-none focus:border-[#FFB70F]"
+              />
+            </form>
+
+            <Link
+              href={profile ? "/profile?tab=wishlist" : "/login?next=/profile?tab=wishlist"}
+              aria-label="Wishlist"
+              className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#313030] bg-[#121212] text-white hover:border-[#FFB70F] transition-colors"
             >
-              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
+              <Heart className="w-4 h-4" />
+              {activeWishlistCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FFB70F] text-black font-mono-num text-[10px] font-bold flex items-center justify-center">
+                  {activeWishlistCount}
+                </span>
+              )}
+            </Link>
+
+            <Link
+              href="/cart"
+              className="inline-flex h-9 items-center gap-2 px-3.5 rounded-full border border-[#313030] bg-[#121212] text-xs font-semibold text-white hover:border-[#FFB70F] transition-colors"
+            >
+              <ShoppingBag className="w-4 h-4 text-[#FFB70F]" />
+              <span>Cart</span>
+              {activeCartCount > 0 && (
+                <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#FFB70F] text-black font-mono-num text-[10px] font-bold flex items-center justify-center">
+                  {activeCartCount}
+                </span>
+              )}
+            </Link>
+
             {profile ? (
               <Link
                 href="/profile"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-xs font-semibold"
+                title={profile.full_name || profile.mobile}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#FFB70F] text-black font-display text-xs font-bold hover:bg-[#E09F00] transition-colors"
               >
-                <span className="h-2 w-2 rounded-full bg-[var(--gs-success)]" />
-                <span className="truncate max-w-[110px]">
-                  {profile.full_name || profile.mobile}
-                </span>
+                {(profile.full_name || "GS").slice(0, 2).toUpperCase()}
               </Link>
             ) : (
               <Link
                 href="/login"
-                className="inline-flex items-center px-3 py-1.5 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] text-xs font-semibold"
+                className="inline-flex h-9 items-center gap-1.5 px-3.5 rounded-full bg-[#FFB70F] text-black text-xs font-bold hover:bg-[#E09F00] transition-colors"
               >
-                Sign in
+                <User className="w-3.5 h-3.5" />
+                <span>Sign In</span>
               </Link>
             )}
           </div>
@@ -87,31 +165,49 @@ export function StorefrontShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 pb-20 md:pb-8">{children}</main>
+      <main className="flex-1 pb-24 md:pb-12">{children}</main>
 
-      {/* Mobile Sticky Bottom Navigation (5 core routes per PRD §4.1) */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)]">
-        <div className="grid grid-cols-5 h-15">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active =
-              item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors duration-100 ${
-                  active
-                    ? "text-[var(--gs-primary)]"
-                    : "text-[var(--gs-on-surface-variant)]"
-                }`}
-              >
-                <Icon className="w-4 h-4" strokeWidth={active ? 2.2 : 1.6} />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
+      {/* Minimal Footer */}
+      <footer className="hidden md:block border-t border-[#1C1B1B] bg-[#000000]">
+        <div className="mx-auto max-w-[1280px] px-8 py-6 flex items-center justify-between text-xs text-[#ADABAA]">
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/gs-logo.jpg"
+              alt="Gym Sporties"
+              className="h-6 w-6 rounded-[4px] object-cover border border-[#313030]"
+            />
+            <span className="font-semibold text-white">Gym Sporties</span>
+            <span>·</span>
+            <span>Physical Store Pickup &amp; 365-Day Loyalty</span>
+          </div>
+          <span>Pay in store via Cash, UPI, or Card</span>
         </div>
+      </footer>
+
+      {/* Mobile Bottom Nav */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#313030] bg-[#121212]/95 backdrop-blur-md grid grid-cols-5 h-16">
+        {MOBILE_NAV.map((item) => {
+          const Icon = item.icon;
+          const active =
+            item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`relative flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors ${
+                active ? "text-[#FFB70F]" : "text-[#ADABAA]"
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{item.label}</span>
+              {item.href === "/cart" && activeCartCount > 0 && (
+                <span className="absolute top-1.5 right-3 min-w-[16px] h-4 px-1 rounded-full bg-[#FFB70F] text-black font-mono-num text-[9px] font-bold flex items-center justify-center">
+                  {activeCartCount}
+                </span>
+              )}
+            </Link>
+          );
+        })}
       </nav>
     </div>
   );

@@ -90,6 +90,13 @@ export default function ProfilePage() {
   }, [profile]);
 
   useEffect(() => {
+    const qTab = new URLSearchParams(window.location.search).get("tab");
+    if (qTab && ["profile", "membership", "invoices", "wishlist", "notifications"].includes(qTab)) {
+      queueMicrotask(() => setTab(qTab as TabKey));
+    }
+  }, []);
+
+  useEffect(() => {
     queueMicrotask(() => {
       void loadSubData();
     });
@@ -135,6 +142,7 @@ export default function ProfilePage() {
   const handleRemoveWishlist = async (variantId: string) => {
     await apiFetch(`/api/me/wishlist/${variantId}`, { method: "DELETE" });
     setWishlist((prev) => prev.filter((i) => i.variant_id !== variantId));
+    window.dispatchEvent(new Event("gs:storefront-counts"));
   };
 
   const handleConfirmDeletion = async () => {
@@ -146,9 +154,9 @@ export default function ProfilePage() {
 
   return (
     <StorefrontShell>
-      <div className="mx-auto max-w-4xl px-4 sm:px-6 py-6 space-y-6">
+      <div className="mx-auto max-w-[1280px] px-4 sm:px-8 py-6 sm:py-10 space-y-6">
         {/* Clean Account Header */}
-        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-[20px] border border-[#313030] bg-[#121212] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <span className="h-11 w-11 rounded-full bg-[var(--gs-primary)] text-[var(--gs-on-primary)] flex items-center justify-center font-display font-bold text-base shrink-0">
               {(profile?.full_name || "G")[0].toUpperCase()}
@@ -212,10 +220,10 @@ export default function ProfilePage() {
                   {formatINR(membership?.total_member_savings_paise ?? 0)}
                 </p>
               </div>
-              <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4">
-                <p className="text-[11px] text-[var(--gs-on-surface-variant)]">Store Credit</p>
-                <p className="font-mono-num font-bold text-sm mt-0.5 text-[var(--gs-success)]">
-                  {formatINR(profile.store_credit_paise)}
+              <div className="rounded-[16px] border border-[#313030] bg-[#121212] p-4">
+                <p className="text-[11px] text-[#ADABAA]">Invoices</p>
+                <p className="font-mono-num font-bold text-sm mt-0.5 text-[#2DD881]">
+                  {invoicesData?.invoices.length ?? 0} receipts
                 </p>
               </div>
               <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4">
@@ -241,10 +249,10 @@ export default function ProfilePage() {
                     key={t.key}
                     type="button"
                     onClick={() => setTab(t.key as TabKey)}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[6px] text-xs font-semibold shrink-0 border transition-colors ${
+                    className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold shrink-0 border transition-colors ${
                       tab === t.key
-                        ? "bg-[var(--gs-primary)] text-[var(--gs-on-primary)] border-[var(--gs-primary)]"
-                        : "bg-[var(--gs-surface-lowest)] text-[var(--gs-on-surface)] border-[var(--gs-outline-variant)] hover:bg-[var(--gs-surface-low)]"
+                        ? "bg-[#FFB70F] text-black border-[#FFB70F]"
+                        : "bg-[#121212] text-[#ADABAA] border-[#313030] hover:text-white"
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />

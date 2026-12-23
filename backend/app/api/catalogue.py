@@ -93,6 +93,20 @@ def list_public_membership_plans(db: Session = Depends(get_db)):
     }
 
 
+@router.get("/api/public/store")
+def get_public_store_info(db: Session = Depends(get_db)):
+    from app.models.core import Store
+
+    store = db.scalar(select(Store).where(Store.is_active.is_(True)))
+    if not store:
+        return {"name": "Gym Sporties", "address": "", "phone": None}
+    return {
+        "name": store.name,
+        "address": store.address,
+        "phone": store.phone,
+    }
+
+
 @router.get("/api/public/loyalty-preview")
 def get_public_loyalty_preview(db: Session = Depends(get_db)):
     from app.models.core import Store

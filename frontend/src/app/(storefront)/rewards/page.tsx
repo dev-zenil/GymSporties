@@ -81,9 +81,14 @@ export default function RewardsPage() {
 
   return (
     <StorefrontShell>
-      <div className="mx-auto max-w-4xl px-4 sm:px-6 py-6 space-y-6">
+      <div className="mx-auto max-w-[1280px] px-4 sm:px-8 py-6 sm:py-10 space-y-6">
         <div>
-          <h1 className="font-display text-2xl font-bold">365-Day Loyalty & Rewards</h1>
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#FFB70F]">
+            Loyalty Milestones
+          </p>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-white mt-1">
+            365-Day Loyalty &amp; Rewards
+          </h1>
         </div>
 
         {claimBanner && (
