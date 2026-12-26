@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Award, Heart, Home, Search, ShoppingBag, Store, User } from "lucide-react";
+import { Award, Heart, Home, MapPin, Phone, Search, ShoppingBag, Store, User } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useCustomerAuth } from "@/lib/use-customer-auth";
 
@@ -165,20 +165,89 @@ export function StorefrontShell({ children }: { children: React.ReactNode }) {
       {/* Main Content */}
       <main className="flex-1 pb-24 md:pb-12">{children}</main>
 
-      {/* Minimal Footer */}
-      <footer className="hidden md:block border-t border-[#1C1B1B] bg-[#000000]">
-        <div className="mx-auto max-w-[1280px] px-8 py-6 flex items-center justify-between text-xs text-[#ADABAA]">
-          <div className="flex items-center gap-2.5">
-            <img
-              src="/gs-logo.jpg"
-              alt="GymSporties"
-              className="h-6 w-6 rounded-[4px] object-cover border border-[#313030]"
-            />
-            <span className="font-semibold text-white">GymSporties</span>
-            <span>·</span>
-            <span>Physical Store Pickup &amp; 365-Day Loyalty</span>
+      {/* Storefront Footer */}
+      <footer className="hidden md:block border-t border-[#1C1B1B] bg-[#080808]">
+        <div className="mx-auto max-w-[1280px] px-8 py-10 grid grid-cols-12 gap-8">
+          <div className="col-span-5 space-y-3">
+            <Link href="/" className="inline-block">
+              <img
+                src="/gs-wordmark.png"
+                alt="GymSporties"
+                className="h-6 w-auto object-contain block"
+              />
+            </Link>
+            <p className="text-xs text-[#ADABAA] leading-relaxed max-w-sm">
+              Sports nutrition &amp; supplements built around physical-store pickup and a transparent 365-day milestone loyalty program.
+            </p>
+            <div className="flex items-center gap-2 pt-1">
+              {["UPI", "Cash", "Card"].map((mode) => (
+                <span
+                  key={mode}
+                  className="px-2.5 py-1 rounded-full border border-[#313030] bg-[#121212] text-[11px] font-semibold text-[#ADABAA]"
+                >
+                  {mode}
+                </span>
+              ))}
+            </div>
           </div>
-          <span>Pay in store via Cash, UPI, or Card</span>
+
+          <div className="col-span-3 space-y-3">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#FFB70F]">
+              Explore
+            </p>
+            <ul className="space-y-2 text-xs text-[#ADABAA]">
+              <li>
+                <Link href="/" className="hover:text-white transition-colors">
+                  Home
+                </Link>
+              </li>
+              <li>
+                <Link href="/shop" className="hover:text-white transition-colors">
+                  Store Catalogue
+                </Link>
+              </li>
+              <li>
+                <Link href="/cart" className="hover:text-white transition-colors">
+                  Pickup Cart
+                </Link>
+              </li>
+              <li>
+                <Link href="/rewards" className="hover:text-white transition-colors">
+                  365-Day Rewards
+                </Link>
+              </li>
+              <li>
+                <Link href="/profile" className="hover:text-white transition-colors">
+                  My Profile
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="col-span-4 space-y-3">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#FFB70F]">
+              Flagship Store
+            </p>
+            <div className="space-y-2.5 text-xs text-[#ADABAA]">
+              <div className="flex items-start gap-2.5">
+                <MapPin className="w-4 h-4 text-[#FFB70F] shrink-0 mt-0.5" />
+                <span className="leading-relaxed">
+                  Satved Platinum, Vasant Vihar 2, Nava Naroda, Ahmedabad, Gujarat 382330
+                </span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Phone className="w-4 h-4 text-[#FFB70F] shrink-0" />
+                <span className="font-mono-num text-white">+919033091267</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="border-t border-[#1C1B1B]">
+          <div className="mx-auto max-w-[1280px] px-8 py-4 flex items-center justify-between text-[11px] text-[#ADABAA]">
+            <span>© {new Date().getFullYear()} GymSporties. All rights reserved.</span>
+            <span>In-Store Counter Pickup &amp; Settlement Only</span>
+          </div>
         </div>
       </footer>
 
