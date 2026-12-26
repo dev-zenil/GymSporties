@@ -115,6 +115,7 @@ body {
 
 /* Storefront-only Black & Gold Design System */
 .storefront-theme {
+  font-family: var(--font-instrument), system-ui, sans-serif;
   --gs-background: #000000;
   --gs-on-background: #ffffff;
   --gs-surface-lowest: #121212;
@@ -143,6 +144,10 @@ body {
   color: #ffffff;
 }
 
+.storefront-theme h1,
+.storefront-theme h2,
+.storefront-theme h3,
+.storefront-theme h4,
 .storefront-theme .font-display {
   font-family: var(--font-afacad), var(--font-jakarta), system-ui, sans-serif;
 }
