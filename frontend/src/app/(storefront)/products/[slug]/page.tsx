@@ -195,7 +195,7 @@ export default function ProductDetailPage() {
                     }`}
                   >
                     {variant.in_stock
-                      ? `In Stock · ${variant.stock_qty} left at Store`
+                      ? "In Stock"
                       : variant.estimated_restock_date
                       ? `Out of Stock · Est. restock ${formatDateShort(variant.estimated_restock_date)}`
                       : "Out of Stock"}

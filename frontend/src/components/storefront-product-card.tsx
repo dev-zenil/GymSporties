@@ -192,8 +192,8 @@ export function StorefrontProductCard({
           >
             {v.in_stock
               ? v.low_stock || v.stock_qty <= 5
-                ? `Low Stock (${v.stock_qty} left)`
-                : `In Stock (${v.stock_qty} left)`
+                ? "Low Stock"
+                : "In Stock"
               : "Out of Stock"}
           </p>
         </div>
