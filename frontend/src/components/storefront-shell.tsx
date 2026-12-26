@@ -77,10 +77,12 @@ export function StorefrontShell({ children }: { children: React.ReactNode }) {
                 className="h-9 w-9 rounded-[8px] object-cover border border-[#313030] bg-black shrink-0"
               />
               <div className="leading-tight min-w-0">
-                <span className="font-display font-bold text-sm sm:text-lg tracking-wide uppercase block text-white truncate">
-                  <span className="text-[#FFB70F]">Gym Sporties</span>
-                </span>
-                <span className="hidden sm:block text-[10px] font-semibold tracking-[0.12em] uppercase text-[#FFB70F]">
+                <img
+                  src="/gs-wordmark.png"
+                  alt="Gym Sporties"
+                  className="h-5 sm:h-6 w-auto object-contain block"
+                />
+                <span className="hidden sm:block text-[10px] font-semibold tracking-[0.12em] uppercase text-[#FFB70F] mt-0.5">
                   Store Pickup &amp; Loyalty
                 </span>
               </div>
