@@ -70,19 +70,14 @@ export function StorefrontShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 border-b border-[#1C1B1B] bg-[#000000]/95 backdrop-blur-md">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-8 min-w-0">
-            <Link href="/" className="flex items-center gap-3 shrink-0">
-              <img
-                src="/gs-logo.jpg"
-                alt="Gym Sporties"
-                className="h-10 w-10 rounded-[8px] object-cover border border-[#313030] bg-black shrink-0"
-              />
+            <Link href="/" className="flex items-center shrink-0">
               <div className="leading-tight min-w-0">
                 <img
                   src="/gs-wordmark.png"
                   alt="Gym Sporties"
-                  className="h-5 sm:h-6 w-auto object-contain block"
+                  className="h-6 sm:h-7 w-auto object-contain block"
                 />
-                <span className="hidden sm:block text-[10px] font-semibold tracking-[0.12em] uppercase text-[#FFB70F] mt-0.5">
+                <span className="hidden sm:block text-[10px] font-semibold tracking-[0.14em] uppercase text-[#FFB70F] mt-1">
                   Store Pickup &amp; Loyalty
                 </span>
               </div>
