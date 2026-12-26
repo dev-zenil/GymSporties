@@ -72,9 +72,9 @@ export function StorefrontShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-8 min-w-0">
             <Link href="/" className="flex items-center gap-3 shrink-0">
               <img
-                src="/gs-logo.jpg"
+                src="/gs-logo.png"
                 alt="Gym Sporties"
-                className="h-9 w-9 rounded-[8px] object-cover border border-[#313030] bg-black shrink-0"
+                className="h-9 w-9 rounded-[8px] object-contain p-0.5 border border-[#313030] bg-black shrink-0"
               />
               <div className="leading-tight min-w-0">
                 <img
@@ -175,9 +175,9 @@ export function StorefrontShell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto max-w-[1280px] px-8 py-6 flex items-center justify-between text-xs text-[#ADABAA]">
           <div className="flex items-center gap-2.5">
             <img
-              src="/gs-logo.jpg"
+              src="/gs-logo.png"
               alt="Gym Sporties"
-              className="h-6 w-6 rounded-[4px] object-cover border border-[#313030]"
+              className="h-6 w-6 rounded-[4px] object-contain border border-[#313030] bg-black"
             />
             <span className="font-semibold text-white">Gym Sporties</span>
             <span>·</span>
