@@ -5,7 +5,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import asc, desc, func, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.database import get_db
 from app.core.security import decode_token
@@ -827,7 +827,7 @@ def void_invoice(
 ):
     inv = db.scalar(
         select(Invoice)
-        .options(joinedload(Invoice.items).joinedload(InvoiceItem.batch_allocations))
+        .options(selectinload(Invoice.items).selectinload(InvoiceItem.batch_allocations))
         .where(Invoice.id == invoice_id)
         .with_for_update()
     )
@@ -868,7 +868,7 @@ def void_invoice(
         rec.outstanding_paise = 0
         rec.status = "SETTLED"
 
-    if inv.paid_paise > 0:
+    if inv.paid_paise > 0 and inv.customer_id:
         apply_loyalty_spend_delta(
             db,
             store_id=inv.store_id,
