@@ -189,17 +189,6 @@ export default function ProductDetailPage() {
                     {product.brand?.name || "GymSporties"}
                     {product.category ? ` · ${product.category.name}` : ""}
                   </span>
-                  <span
-                    className={`text-xs font-semibold ${
-                      variant.in_stock ? "text-[#2DD881]" : "text-[#FF5449]"
-                    }`}
-                  >
-                    {variant.in_stock
-                      ? "In Stock"
-                      : variant.estimated_restock_date
-                      ? `Out of Stock · Est. restock ${formatDateShort(variant.estimated_restock_date)}`
-                      : "Out of Stock"}
-                  </span>
                 </div>
 
                 <h1 className="font-display text-3xl sm:text-4xl font-bold text-white leading-tight">

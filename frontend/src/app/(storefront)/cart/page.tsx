@@ -169,13 +169,6 @@ export default function CartPage() {
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 text-[11px] font-mono-num">
                       <span className="text-[#ADABAA]">{item.sku}</span>
-                      <span
-                        className={`font-semibold ${
-                          item.store_stock > 0 ? "text-[#2DD881]" : "text-[#FF5449]"
-                        }`}
-                      >
-                        {item.store_stock > 0 ? "In Stock" : "Out of Stock"}
-                      </span>
                     </div>
                     <h2 className="font-display font-bold text-base text-white">
                       {item.product_name}

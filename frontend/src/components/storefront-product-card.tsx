@@ -180,22 +180,6 @@ export function StorefrontProductCard({
               </span>
             )}
           </div>
-
-          <p
-            className={`text-xs font-semibold ${
-              !v.in_stock
-                ? "text-[#FF5449]"
-                : v.low_stock || v.stock_qty <= 5
-                ? "text-[#FFB70F]"
-                : "text-[#2DD881]"
-            }`}
-          >
-            {v.in_stock
-              ? v.low_stock || v.stock_qty <= 5
-                ? "Low Stock"
-                : "In Stock"
-              : "Out of Stock"}
-          </p>
         </div>
       </div>
 
