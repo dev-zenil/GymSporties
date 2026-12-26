@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   Award,
+  CheckCircle2,
   MapPin,
   Phone,
   Search,
@@ -364,7 +365,7 @@ export default function HomePage() {
               <div>
                 <p className="font-semibold text-white">Store Address</p>
                 <p className="text-[#ADABAA] mt-0.5">
-                  {storeInfo?.address || "Satved Platinum, Vasant Vihar 2, Nava Naroda, Ahmedabad, Gujarat 382330"}
+                  {storeInfo?.address || "Satved Platinum, Vasant Vihar 2, Naroda, Ahmedabad, Gujarat 382330"}
                 </p>
               </div>
             </div>
@@ -382,45 +383,84 @@ export default function HomePage() {
 
         {/* Membership Plans */}
         {plans.length > 0 && (
-          <section className="rounded-[20px] border border-[#313030] bg-[#121212] p-6 sm:p-8 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-              <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#FFB70F]">
-                  <Tag className="w-3.5 h-3.5" />
-                  <span>In-Store Membership Plans</span>
-                </div>
-                <h2 className="font-display text-xl sm:text-2xl font-bold text-white">
-                  Unlock Member Pricing Across Every Brand
-                </h2>
-              </div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#ADABAA]">
-                <ShieldCheck className="w-4 h-4 text-[#FFB70F]" />
-                <span>Activated instantly at POS</span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {plans.map((plan) => (
-                <div
-                  key={plan.id}
-                  className="rounded-[16px] border border-[#313030] bg-[#1C1B1B] p-5 space-y-3"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 className="font-display font-bold text-lg text-white">{plan.name}</h3>
-                    <span className="font-mono-num text-lg font-bold text-[#FFB70F]">
-                      {formatINR(plan.price_paise)}
-                    </span>
+          <section className="rounded-[20px] border border-[#313030] bg-[#121212] p-6 sm:p-8">
+            <div
+              className={
+                plans.length === 1
+                  ? "grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center"
+                  : "space-y-6"
+              }
+            >
+              <div className={plans.length === 1 ? "lg:col-span-6 space-y-3" : "flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"}>
+                <div className="space-y-1.5">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#FFB70F]">
+                    <Tag className="w-3.5 h-3.5" />
+                    <span>In-Store Membership Plans</span>
                   </div>
-                  <p className="text-xs text-[#ADABAA]">
-                    Duration: {plan.duration_value} {plan.duration_unit.toLowerCase()} · Sold at store counter
-                  </p>
-                  <ul className="space-y-1.5 text-xs text-[#E5E2E1]">
-                    {plan.benefits.map((b, i) => (
-                      <li key={i}>• {b}</li>
-                    ))}
-                  </ul>
+                  <h2 className="font-display text-2xl sm:text-3xl font-bold text-white leading-tight">
+                    Unlock Member Pricing Across Every Brand
+                  </h2>
+                  {plans.length === 1 && (
+                    <p className="text-sm text-[#ADABAA] leading-relaxed">
+                      Join at the billing counter via Cash, UPI, or Card to unlock instant savings across every supplement in store.
+                    </p>
+                  )}
                 </div>
-              ))}
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[#313030] bg-[#1C1B1B] text-xs font-semibold text-[#ADABAA] w-fit">
+                  <ShieldCheck className="w-4 h-4 text-[#FFB70F] shrink-0" />
+                  <span>Activated instantly at POS</span>
+                </div>
+              </div>
+
+              <div
+                className={
+                  plans.length === 1
+                    ? "lg:col-span-6"
+                    : `grid grid-cols-1 ${plans.length === 2 ? "md:grid-cols-2" : "md:grid-cols-2 lg:grid-cols-3"} gap-4`
+                }
+              >
+                {plans.map((plan) => {
+                  const unitRaw = plan.duration_unit.toLowerCase();
+                  const unitClean =
+                    plan.duration_value === 1 && unitRaw.endsWith("s")
+                      ? unitRaw.slice(0, -1)
+                      : unitRaw;
+                  return (
+                    <div
+                      key={plan.id}
+                      className="rounded-[18px] border border-[#FFB70F]/35 bg-gradient-to-br from-[#1C1B1B] to-[#121212] p-5 sm:p-6 flex flex-col justify-between gap-4"
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="space-y-1">
+                          <span className="inline-flex px-2.5 py-0.5 rounded-full bg-[#271900] border border-[#FFB70F]/40 text-[10px] font-bold uppercase tracking-wider text-[#FFB70F]">
+                            {plan.duration_value} {unitClean} Pass
+                          </span>
+                          <h3 className="font-display font-bold text-xl text-white pt-1">
+                            {plan.name}
+                          </h3>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <span className="font-mono-num text-2xl sm:text-3xl font-bold text-[#FFB70F] block leading-none">
+                            {formatINR(plan.price_paise)}
+                          </span>
+                          <span className="text-[11px] text-[#ADABAA] mt-1 block">
+                            / {plan.duration_value} {unitClean}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="border-t border-[#313030] pt-3.5 space-y-2">
+                        {plan.benefits.map((b, i) => (
+                          <div key={i} className="flex items-start gap-2 text-xs text-[#E5E2E1]">
+                            <CheckCircle2 className="w-4 h-4 text-[#2DD881] shrink-0 mt-0.5" />
+                            <span>{b}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </section>
         )}
