@@ -40,7 +40,7 @@ const splineMono = Spline_Sans_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Gym Sporties — Supplement Store, POS & Retail Ops",
+  title: "GymSporties — Supplement Store, POS & Retail Ops",
   description: "Clean, high-legibility supplement storefront, POS billing terminal, and admin platform.",
 };
 

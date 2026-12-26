@@ -351,7 +351,7 @@ export default function HomePage() {
               Physical Store Pickup Only
             </span>
             <h2 className="font-display text-2xl sm:text-3xl font-bold text-white">
-              {storeInfo?.name || "Gym Sporties Flagship Store"}
+              {storeInfo?.name || "GymSporties Flagship Store"}
             </h2>
             <p className="text-sm text-[#ADABAA]">
               Browse verified inventory online, add supplements to your cart, and present your Cart QR at our counter to complete your purchase.
@@ -364,7 +364,7 @@ export default function HomePage() {
               <div>
                 <p className="font-semibold text-white">Store Address</p>
                 <p className="text-[#ADABAA] mt-0.5">
-                  {storeInfo?.address || "In-Store Counter Pickup"}
+                  {storeInfo?.address || "Satved Platinum, Vasant Vihar 2, Nava Naroda, Ahmedabad, Gujarat 382330"}
                 </p>
               </div>
             </div>
@@ -373,7 +373,7 @@ export default function HomePage() {
               <div>
                 <p className="font-semibold text-white">Store Desk</p>
                 <p className="font-mono-num text-[#ADABAA] mt-0.5">
-                  {storeInfo?.phone || "Ask at Store Counter"}
+                  {storeInfo?.phone || "+919033091267"}
                 </p>
               </div>
             </div>

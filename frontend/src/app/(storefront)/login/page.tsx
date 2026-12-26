@@ -70,7 +70,7 @@ function LoginContent() {
             <ShieldCheck className="w-4 h-4" />
             <span>Customer OTP Sign In</span>
           </div>
-          <h1 className="font-display text-xl font-bold">Access your Gym Sporties account</h1>
+          <h1 className="font-display text-xl font-bold">Access your GymSporties account</h1>
           <p className="text-xs text-[var(--gs-on-surface-variant)]">
             Sync your saved store cart QR, member rate, invoices, and 365-day reward progress.
           </p>

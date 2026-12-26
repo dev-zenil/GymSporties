@@ -655,7 +655,7 @@ export default function ProfilePage() {
               </button>
             </div>
             <p className="text-xs text-[var(--gs-on-surface-variant)] leading-relaxed">
-              This will immediately deactivate your Gym Sporties login and submit a deletion request. Type{" "}
+              This will immediately deactivate your GymSporties login and submit a deletion request. Type{" "}
               <strong className="font-mono-num text-[var(--gs-on-surface)]">DELETE</strong> below to confirm.
             </p>
             <input

@@ -48,20 +48,20 @@ def seed_database(db: Session) -> None:
     # 1. Store & Stock Locations (Store + Warehouse)
     store = Store(
         code="GS-MAIN",
-        name="Gym Sporties · Indiranagar Store",
-        legal_name="Gym Sporties Nutrition Retail",
+        name="GymSporties · Nava Naroda Store",
+        legal_name="GymSporties Nutrition Retail",
         is_gst_registered=True,
         gstin="29AABCG1234F1Z5",
-        phone="+91 80 4123 9876",
+        phone="+919033091267",
         email="support@gymsporties.in",
-        address_line1="100 Feet Road, Indiranagar",
-        city="Bengaluru",
-        state="Karnataka",
-        pincode="560038",
+        address_line1="Satved Platinum, Vasant Vihar 2, Nava Naroda",
+        city="Ahmedabad",
+        state="Gujarat",
+        pincode="382330",
         timezone="Asia/Kolkata",
         invoice_prefix="INV",
         next_invoice_seq=420,
-        receipt_footer="Thank you for training with Gym Sporties. Keep pushing!",
+        receipt_footer="Thank you for training with GymSporties. Keep pushing!",
     )
     db.add(store)
     db.flush()

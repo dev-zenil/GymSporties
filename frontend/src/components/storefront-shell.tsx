@@ -74,12 +74,12 @@ export function StorefrontShell({ children }: { children: React.ReactNode }) {
               <div className="leading-tight min-w-0">
                 <img
                   src="/gs-wordmark.png"
-                  alt="Gym Sporties"
+                  alt="GymSporties"
                   className="h-6 sm:h-7 w-auto object-contain block"
                 />
-                <span className="hidden sm:block text-[10px] font-semibold tracking-[0.14em] uppercase text-[#FFB70F] mt-1">
+                {/* <span className="hidden sm:block text-[10px] font-semibold tracking-[0.14em] uppercase text-[#FFB70F] mt-1">
                   Store Pickup &amp; Loyalty
-                </span>
+                </span> */}
               </div>
             </Link>
 
@@ -171,10 +171,10 @@ export function StorefrontShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-2.5">
             <img
               src="/gs-logo.jpg"
-              alt="Gym Sporties"
+              alt="GymSporties"
               className="h-6 w-6 rounded-[4px] object-cover border border-[#313030]"
             />
-            <span className="font-semibold text-white">Gym Sporties</span>
+            <span className="font-semibold text-white">GymSporties</span>
             <span>·</span>
             <span>Physical Store Pickup &amp; 365-Day Loyalty</span>
           </div>

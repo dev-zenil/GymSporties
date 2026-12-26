@@ -11,7 +11,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    APP_NAME: str = "Gym Sporties"
+    APP_NAME: str = "GymSporties"
     ENVIRONMENT: str = "development"
     DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/gymsporties"
     SECRET_KEY: str = "dev-change-me-in-production-use-long-random-secret"

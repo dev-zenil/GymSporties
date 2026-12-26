@@ -159,7 +159,7 @@ export function StorefrontProductCard({
 
         <div className="space-y-0.5 sm:space-y-1 min-w-0">
           <p className="text-[10px] sm:text-[11px] font-semibold text-[#ADABAA] uppercase tracking-wider truncate">
-            {product.brand?.name || "Gym Sporties"}
+            {product.brand?.name || "GymSporties"}
           </p>
           <Link href={`/products/${product.slug}`} className="block">
             <h3 className="font-display font-bold text-sm sm:text-base leading-snug text-white group-hover:text-[#FFB70F] transition-colors line-clamp-1">

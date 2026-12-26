@@ -186,7 +186,7 @@ export default function ProductDetailPage() {
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold uppercase tracking-[0.12em] text-[#FFB70F]">
-                    {product.brand?.name || "Gym Sporties"}
+                    {product.brand?.name || "GymSporties"}
                     {product.category ? ` · ${product.category.name}` : ""}
                   </span>
                   <span

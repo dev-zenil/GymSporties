@@ -99,7 +99,11 @@ def get_public_store_info(db: Session = Depends(get_db)):
 
     store = db.scalar(select(Store).where(Store.is_active.is_(True)))
     if not store:
-        return {"name": "Gym Sporties", "address": "", "phone": None}
+        return {
+            "name": "GymSporties",
+            "address": "Satved Platinum, Vasant Vihar 2, Nava Naroda, Ahmedabad, Gujarat 382330",
+            "phone": "+919033091267",
+        }
     address = ", ".join(
         p for p in [store.address_line1, store.city, store.state, store.pincode] if p
     )
