@@ -210,7 +210,7 @@ export default function ProductDetailPage() {
                 )}
               </div>
 
-              {/* Transparent PRD Pricing */}
+              {/* Store Pricing */}
               <div className="space-y-1">
                 <div className="flex items-baseline gap-3 flex-wrap">
                   <span className="font-mono-num text-3xl font-bold text-white">
@@ -222,15 +222,9 @@ export default function ProductDetailPage() {
                     </span>
                   )}
                 </div>
-                {isActiveMember ? (
-                  <p className="text-xs font-semibold text-[#FFB70F]">
-                    Active Member Rate applied
-                  </p>
-                ) : (
-                  <p className="font-mono-num text-xs font-semibold text-[#FFB70F]">
-                    Member Price: {formatINR(variant.member_price_paise)} · SKU {variant.sku}
-                  </p>
-                )}
+                <p className="font-mono-num text-xs text-[#ADABAA]">
+                  SKU {variant.sku}
+                </p>
               </div>
 
               {/* Variant & Quantity Selector */}

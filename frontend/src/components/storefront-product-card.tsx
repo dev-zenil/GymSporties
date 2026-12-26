@@ -181,14 +181,6 @@ export function StorefrontProductCard({
             )}
           </div>
 
-          {isActiveMember ? (
-            <p className="text-[11px] font-semibold text-[#FFB70F]">Member rate active</p>
-          ) : (
-            <p className="font-mono-num text-[11px] font-semibold text-[#FFB70F]">
-              Member {formatINR(v.member_price_paise)}
-            </p>
-          )}
-
           <p
             className={`text-xs font-semibold ${
               !v.in_stock
