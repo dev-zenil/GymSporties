@@ -19,6 +19,7 @@ import {
 } from "@/components/storefront-product-card";
 import { apiFetch } from "@/lib/api";
 import { formatINR } from "@/lib/format";
+import { resolveLoyaltyProgress } from "@/lib/loyalty";
 import { useCustomerAuth } from "@/lib/use-customer-auth";
 
 interface LoyaltyData {
@@ -117,14 +118,10 @@ export default function HomePage() {
       .catch(() => {});
   }, [profile]);
 
-  const currentSpend = profile ? (loyalty?.active_cycle?.eligible_spend_paise ?? 0) : 0;
-  const targetThreshold = profile
-    ? (loyalty?.next_milestone?.threshold_paise ??
-        loyalty?.milestones?.[loyalty.milestones.length - 1]?.threshold_paise ??
-        publicPreviewThreshold)
-    : publicPreviewThreshold;
-  const pct =
-    targetThreshold > 0 ? Math.min(100, Math.round((currentSpend / targetThreshold) * 100)) : 0;
+  const progress = resolveLoyaltyProgress(profile ? loyalty : null, publicPreviewThreshold);
+  const currentSpend = progress.currentSpend;
+  const targetThreshold = progress.targetThreshold;
+  const pct = progress.pct;
 
   // Circular SVG ring math
   const radius = 84;
@@ -250,6 +247,12 @@ export default function HomePage() {
                   <span className="font-mono-num text-xs font-semibold text-[#FFB70F] mt-1">
                     {pct}% Completed
                   </span>
+                  {profile && progress.nextMilestone && progress.milestoneNumber && (
+                    <span className="text-[10px] text-[#ADABAA] mt-0.5">
+                      Milestone {progress.milestoneNumber}
+                      {progress.totalMilestones > 0 ? ` of ${progress.totalMilestones}` : ""}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>

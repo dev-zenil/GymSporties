@@ -7,6 +7,7 @@ import { Award, MapPin, Minus, Plus, QrCode, ShoppingBag, Store, Trash2 } from "
 import { StorefrontShell } from "@/components/storefront-shell";
 import { apiFetch } from "@/lib/api";
 import { formatINR } from "@/lib/format";
+import { resolveLoyaltyProgress } from "@/lib/loyalty";
 import { useCustomerAuth } from "@/lib/use-customer-auth";
 
 interface CartResponse {
@@ -28,6 +29,7 @@ interface CartResponse {
 interface LoyaltySummary {
   active_cycle: { eligible_spend_paise: number } | null;
   next_milestone: { title: string; threshold_paise: number } | null;
+  milestones?: Array<{ id: string; title: string; threshold_paise: number; unlocked: boolean }>;
 }
 
 interface PublicStoreInfo {
@@ -102,9 +104,10 @@ export default function CartPage() {
     }
   };
 
-  const currentSpend = loyalty?.active_cycle?.eligible_spend_paise ?? 0;
+  const progress = resolveLoyaltyProgress(loyalty);
+  const currentSpend = progress.currentSpend;
   const projectedSpend = currentSpend + (cart?.subtotal_paise ?? 0);
-  const targetThreshold = loyalty?.next_milestone?.threshold_paise ?? 1000000;
+  const targetThreshold = progress.targetThreshold;
   const impactPct =
     targetThreshold > 0 ? Math.min(100, Math.round((projectedSpend / targetThreshold) * 100)) : 0;
 

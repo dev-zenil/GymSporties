@@ -17,6 +17,7 @@ import {
 import { StorefrontShell } from "@/components/storefront-shell";
 import { apiFetch } from "@/lib/api";
 import { formatDateShort, formatDateTime, formatINR } from "@/lib/format";
+import { resolveLoyaltyProgress } from "@/lib/loyalty";
 import { useCustomerAuth } from "@/lib/use-customer-auth";
 
 type TabKey = "profile" | "membership" | "invoices" | "wishlist" | "notifications";
@@ -75,7 +76,8 @@ export default function ProfilePage() {
 
   const [loyaltyMini, setLoyaltyMini] = useState<{
     active_cycle: { eligible_spend_paise: number } | null;
-    next_milestone: { threshold_paise: number } | null;
+    next_milestone: { title: string; threshold_paise: number } | null;
+    milestones?: Array<{ id: string; title: string; threshold_paise: number; unlocked: boolean }>;
   } | null>(null);
 
   const loadSubData = useCallback(async () => {
@@ -229,28 +231,26 @@ export default function ProfilePage() {
               </div>
 
               {/* Mini Loyalty Progress */}
-              <div className="rounded-[14px] border border-[#313030] bg-[#1C1B1B] p-4 space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#FFB70F]">
-                    Loyalty Progress
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full bg-[#271900] text-[#FFB70F] font-mono-num text-[10px] font-bold">
-                    {Math.min(
-                      100,
-                      Math.round(
-                        ((loyaltyMini?.active_cycle?.eligible_spend_paise ?? 0) /
-                          Math.max(1, loyaltyMini?.next_milestone?.threshold_paise ?? 1000000)) *
-                          100
-                      )
-                    )}
-                    % Done
-                  </span>
-                </div>
-                <p className="font-mono-num text-sm font-bold text-white">
-                  {formatINR(loyaltyMini?.active_cycle?.eligible_spend_paise ?? 0)} /{" "}
-                  {formatINR(loyaltyMini?.next_milestone?.threshold_paise ?? 1000000)}
-                </p>
-              </div>
+              {(() => {
+                const mini = resolveLoyaltyProgress(loyaltyMini);
+                return (
+                  <div className="rounded-[14px] border border-[#313030] bg-[#1C1B1B] p-4 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#FFB70F]">
+                        {mini.nextMilestone && mini.milestoneNumber
+                          ? `Milestone ${mini.milestoneNumber} Progress`
+                          : "Loyalty Progress"}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-[#271900] text-[#FFB70F] font-mono-num text-[10px] font-bold">
+                        {mini.pct}% Done
+                      </span>
+                    </div>
+                    <p className="font-mono-num text-sm font-bold text-white">
+                      {formatINR(mini.currentSpend)} / {formatINR(mini.targetThreshold)}
+                    </p>
+                  </div>
+                );
+              })()}
 
               {/* Recent In-Store Receipts */}
               <div className="space-y-2">
