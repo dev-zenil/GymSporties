@@ -141,7 +141,7 @@ export default function CartPage() {
               href="/login?next=/cart"
               className="inline-flex items-center h-11 px-6 rounded-full bg-[#FFB70F] text-black text-sm font-bold hover:bg-[#E09F00] transition-colors"
             >
-              Sign in with OTP
+              Sign in with Mobile
             </Link>
           </div>
         ) : !cart || cart.items.length === 0 ? (

@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { MessageSquare, Phone, ShieldCheck } from "lucide-react";
+import { ArrowRight, Phone, ShieldCheck, User } from "lucide-react";
 import { StorefrontShell } from "@/components/storefront-shell";
 import { apiFetch } from "@/lib/api";
 
@@ -11,178 +11,96 @@ function LoginContent() {
   const searchParams = useSearchParams();
   const nextUrl = searchParams.get("next") || "/";
 
-  const [mobile, setMobile] = useState("+91 98765 43210");
-  const [channel, setChannel] = useState<"SMS" | "WHATSAPP">("WHATSAPP");
-  const [step, setStep] = useState<"REQUEST" | "VERIFY">("REQUEST");
-  const [otp, setOtp] = useState("");
+  const [mobile, setMobile] = useState("");
   const [fullName, setFullName] = useState("");
-  const [sandboxOtp, setSandboxOtp] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const handleRequestOtp = async (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const res = await apiFetch<{ ok: boolean; sandbox_otp?: string }>("/api/auth/otp/request", {
-        method: "POST",
-        body: JSON.stringify({ mobile, purpose: "CUSTOMER_LOGIN", channel }),
-      });
-      setSandboxOtp(res.sandbox_otp ?? null);
-      if (res.sandbox_otp) setOtp(res.sandbox_otp);
-      setStep("VERIFY");
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to send OTP");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await apiFetch("/api/auth/otp/verify", {
+      await apiFetch("/api/auth/customer/direct-login", {
         method: "POST",
         body: JSON.stringify({
-          mobile,
-          code: otp,
-          purpose: "CUSTOMER_LOGIN",
-          full_name: fullName.trim() || undefined,
+          mobile: mobile.trim(),
+          full_name: fullName.trim() || null,
         }),
       });
+      window.dispatchEvent(new Event("gs:storefront-counts"));
       router.push(nextUrl);
       router.refresh();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "OTP verification failed");
+      setError(err instanceof Error ? err.message : "Could not sign in");
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-10">
-      <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-6 space-y-5">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--gs-primary)]">
+    <div className="mx-auto max-w-md px-4 py-10 sm:py-16">
+      <div className="rounded-[20px] border border-[#313030] bg-[#121212] p-6 sm:p-8 space-y-6">
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#FFB70F]">
             <ShieldCheck className="w-4 h-4" />
-            <span>Customer OTP Sign In</span>
+            <span>Quick Member Access</span>
           </div>
-          <h1 className="font-display text-xl font-bold">Access your GymSporties account</h1>
-          <p className="text-xs text-[var(--gs-on-surface-variant)]">
-            Sync your saved store cart QR, member rate, invoices, and 365-day reward progress.
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
+            Access your GymSporties account
+          </h1>
+          <p className="text-xs text-[#ADABAA] leading-relaxed">
+            Enter your mobile number and name to view your purchase progress tracker, invoices, and pickup cart.
           </p>
         </div>
 
-        {step === "REQUEST" ? (
-          <form onSubmit={handleRequestOtp} className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold">Mobile Number</label>
-              <div className="relative">
-                <Phone className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--gs-on-surface-variant)]" />
-                <input
-                  type="tel"
-                  required
-                  value={mobile}
-                  onChange={(e) => setMobile(e.target.value)}
-                  placeholder="+91 98765 43210"
-                  className="w-full pl-9 pr-3 py-2.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num text-sm"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold">OTP Channel</label>
-              <div className="grid grid-cols-2 gap-2">
-                {(["WHATSAPP", "SMS"] as const).map((ch) => (
-                  <button
-                    key={ch}
-                    type="button"
-                    onClick={() => setChannel(ch)}
-                    className={`py-2 px-3 rounded-[6px] border text-xs font-semibold flex items-center justify-center gap-1.5 ${
-                      channel === ch
-                        ? "border-[var(--gs-primary)] bg-[var(--gs-primary)] text-[var(--gs-on-primary)]"
-                        : "border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]"
-                    }`}
-                  >
-                    <MessageSquare className="w-3.5 h-3.5" />
-                    <span>{ch}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {error && (
-              <p className="text-xs text-[var(--gs-error)] bg-[var(--gs-error-container)] p-2.5 rounded-[6px]">
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full py-2.5 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] text-sm font-semibold disabled:opacity-60"
-            >
-              {busy ? "Sending OTP..." : `Send OTP via ${channel}`}
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={handleVerifyOtp} className="space-y-4">
-            {sandboxOtp && (
-              <div className="p-3 rounded-[6px] border border-[var(--gs-primary)] bg-[var(--gs-surface-low)] text-xs space-y-1">
-                <p className="font-semibold text-[var(--gs-primary)]">Sandbox Mode OTP</p>
-                <p className="font-mono-num text-base font-bold tracking-widest">{sandboxOtp}</p>
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold">Enter 6-digit OTP</label>
+        <form onSubmit={handleLogin} className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-white">Mobile Number</label>
+            <div className="relative">
+              <Phone className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#ADABAA]" />
               <input
-                type="text"
+                type="tel"
                 required
-                value={otp}
-                onChange={(e) => setOtp(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num text-base tracking-widest"
+                value={mobile}
+                onChange={(e) => setMobile(e.target.value)}
+                placeholder="+91 98765 43210"
+                className="w-full h-11 pl-10 pr-4 rounded-full border border-[#313030] bg-[#1C1B1B] font-mono-num text-sm text-white placeholder:text-[#ADABAA] focus:outline-none focus:border-[#FFB70F]"
               />
             </div>
+          </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold">Full Name (for new accounts)</label>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-white">
+              Full Name <span className="text-[#ADABAA] font-normal">(required for new accounts)</span>
+            </label>
+            <div className="relative">
+              <User className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#ADABAA]" />
               <input
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Optional if already registered"
-                className="w-full px-3 py-2 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-sm"
+                placeholder="e.g. Arjun Mehta"
+                className="w-full h-11 pl-10 pr-4 rounded-full border border-[#313030] bg-[#1C1B1B] text-sm text-white placeholder:text-[#ADABAA] focus:outline-none focus:border-[#FFB70F]"
               />
             </div>
+          </div>
 
-            {error && (
-              <p className="text-xs text-[var(--gs-error)] bg-[var(--gs-error-container)] p-2.5 rounded-[6px]">
-                {error}
-              </p>
-            )}
+          {error && (
+            <p className="text-xs font-semibold text-[#FF5449] bg-[#FF5449]/10 border border-[#FF5449]/30 p-3 rounded-[12px]">
+              {error}
+            </p>
+          )}
 
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setStep("REQUEST")}
-                className="px-4 py-2.5 rounded-[6px] border border-[var(--gs-outline-variant)] text-xs font-semibold"
-              >
-                Back
-              </button>
-              <button
-                type="submit"
-                disabled={busy}
-                className="flex-1 py-2.5 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] text-sm font-semibold disabled:opacity-60"
-              >
-                {busy ? "Verifying..." : "Verify & Continue"}
-              </button>
-            </div>
-          </form>
-        )}
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full h-11 rounded-full bg-[#FFB70F] text-black text-sm font-bold inline-flex items-center justify-center gap-2 hover:bg-[#E09F00] transition-colors disabled:opacity-60"
+          >
+            <span>{busy ? "Signing in..." : "Continue"}</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </form>
       </div>
     </div>
   );
@@ -191,7 +109,7 @@ function LoginContent() {
 export default function LoginPage() {
   return (
     <StorefrontShell>
-      <Suspense fallback={<div className="p-8 text-sm">Loading...</div>}>
+      <Suspense fallback={<div className="p-8 text-sm text-[#ADABAA]">Loading...</div>}>
         <LoginContent />
       </Suspense>
     </StorefrontShell>

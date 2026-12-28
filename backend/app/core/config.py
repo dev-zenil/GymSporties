@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/gymsporties"
     SECRET_KEY: str = "dev-change-me-in-production-use-long-random-secret"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 480
-    CUSTOMER_SESSION_EXPIRE_DAYS: int = 30
+    CUSTOMER_SESSION_EXPIRE_DAYS: int = 365
     TIMEZONE: str = "Asia/Kolkata"
     DEFAULT_INVOICE_PREFIX: str = "GS"
     CORS_ORIGINS: str = "http://localhost:3000"

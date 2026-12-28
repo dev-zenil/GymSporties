@@ -107,7 +107,7 @@ export default function RewardsPage() {
               href="/login?next=/rewards"
               className="inline-flex items-center px-4 py-2 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] text-sm font-semibold"
             >
-              Sign in with OTP
+              Sign in with Mobile
             </Link>
           </div>
         ) : !data ? (

@@ -44,6 +44,11 @@ class OtpVerifyPayload(BaseModel):
     full_name: str | None = None
 
 
+class DirectCustomerLoginPayload(BaseModel):
+    mobile: str = Field(min_length=8, max_length=20)
+    full_name: str | None = Field(default=None, max_length=120)
+
+
 class StaffLoginPayload(BaseModel):
     username: str
     password: str
@@ -112,6 +117,87 @@ def request_otp(payload: OtpRequestPayload, request: Request, db: Session = Depe
     if settings.OTP_PROVIDER == "sandbox":
         resp["sandbox_otp"] = code
     return resp
+
+
+@router.post("/api/auth/customer/direct-login")
+def direct_customer_login(
+    payload: DirectCustomerLoginPayload,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    mobile = _normalize_mobile(payload.mobile)
+    clean_name = payload.full_name.strip() if payload.full_name and payload.full_name.strip() else None
+    now = datetime.now(UTC)
+
+    store = db.scalar(select(Store).where(Store.is_active.is_(True)))
+    if not store:
+        raise HTTPException(status_code=500, detail="No active store configured")
+
+    customer = db.scalar(select(Customer).where(Customer.mobile == mobile))
+    if not customer:
+        if not clean_name:
+            raise HTTPException(status_code=400, detail="Please enter your name to create an account")
+        customer = Customer(
+            store_id=store.id,
+            mobile=mobile,
+            full_name=clean_name,
+        )
+        db.add(customer)
+        db.flush()
+    else:
+        if not customer.is_active:
+            raise HTTPException(status_code=403, detail="Customer account is deactivated")
+        if clean_name and not customer.full_name:
+            customer.full_name = clean_name
+
+    jti = secrets.token_urlsafe(24)
+    ttl = timedelta(days=settings.CUSTOMER_SESSION_EXPIRE_DAYS)
+    session = AuthSession(
+        jti=jti,
+        actor_type="CUSTOMER",
+        customer_id=customer.id,
+        mfa_verified=True,
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+        expires_at=now + ttl,
+    )
+    db.add(session)
+    token = create_access_token(
+        subject=str(customer.id),
+        actor_type="CUSTOMER",
+        jti=jti,
+        expires_delta=ttl,
+    )
+    record_audit(
+        db,
+        store_id=store.id,
+        actor_type="CUSTOMER",
+        actor_id=str(customer.id),
+        action="CUSTOMER_DIRECT_LOGIN",
+        entity_type="customer",
+        entity_id=str(customer.id),
+        after_data={"mobile": customer.mobile, "full_name": customer.full_name},
+    )
+    db.commit()
+
+    response.set_cookie(
+        key="gs_customer_token",
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=settings.COOKIE_SECURE,
+        max_age=int(ttl.total_seconds()),
+    )
+    return {
+        "access_token": token,
+        "actor_type": "CUSTOMER",
+        "customer": {
+            "id": str(customer.id),
+            "mobile": customer.mobile,
+            "full_name": customer.full_name,
+        },
+    }
 
 
 @router.post("/api/auth/otp/verify")

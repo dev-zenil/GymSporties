@@ -175,7 +175,7 @@ export default function HomePage() {
 
               {!profile ? (
                 <p className="text-sm sm:text-base text-[#ADABAA] leading-relaxed">
-                  Every completed in-store supplement purchase counts toward your 365-day milestone rewards. Sign in with mobile OTP to track your progress.
+                  Every completed in-store supplement purchase counts toward your 365-day milestone rewards. Sign in with your mobile number to track your progress.
                 </p>
               ) : !loyalty?.has_started_cycle ? (
                 <p className="text-sm sm:text-base text-[#ADABAA] leading-relaxed">
@@ -202,7 +202,7 @@ export default function HomePage() {
                     href="/login"
                     className="inline-flex items-center gap-2 h-11 px-5 rounded-full border border-[#313030] bg-[#1C1B1B] text-xs sm:text-sm font-semibold text-white hover:border-[#FFB70F] transition-colors"
                   >
-                    <span>Sign In with OTP</span>
+                    <span>Sign In with Mobile</span>
                   </Link>
                 )}
 
