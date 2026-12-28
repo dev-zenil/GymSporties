@@ -346,7 +346,7 @@ export default function HomePage() {
         </section>
 
         {/* Physical Store Pickup Banner */}
-        <section className="rounded-[20px] border border-[#313030] bg-[#121212] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        {/* <section className="rounded-[20px] border border-[#313030] bg-[#121212] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2 max-w-xl">
             <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#FFB70F]">
               Physical Store Pickup Only
@@ -379,7 +379,7 @@ export default function HomePage() {
               </div>
             </div>
           </div>
-        </section>
+        </section> */}
 
         {/* Membership Plans */}
         {plans.length > 0 && (

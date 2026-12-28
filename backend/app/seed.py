@@ -48,13 +48,13 @@ def seed_database(db: Session) -> None:
     # 1. Store & Stock Locations (Store + Warehouse)
     store = Store(
         code="GS-MAIN",
-        name="GymSporties · Nava Naroda Store",
+        name="GymSporties · Naroda Store",
         legal_name="GymSporties Nutrition Retail",
         is_gst_registered=True,
         gstin="29AABCG1234F1Z5",
         phone="+919033091267",
         email="support@gymsporties.in",
-        address_line1="Satved Platinum, Vasant Vihar 2, Nava Naroda",
+        address_line1="Satved Platinum, Vasant Vihar 2, Naroda",
         city="Ahmedabad",
         state="Gujarat",
         pincode="382330",

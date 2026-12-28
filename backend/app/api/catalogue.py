@@ -101,7 +101,7 @@ def get_public_store_info(db: Session = Depends(get_db)):
     if not store:
         return {
             "name": "GymSporties",
-            "address": "Satved Platinum, Vasant Vihar 2, Nava Naroda, Ahmedabad, Gujarat 382330",
+            "address": "Satved Platinum, Vasant Vihar 2, Naroda, Ahmedabad, Gujarat 382330",
             "phone": "+919033091267",
         }
     address = ", ".join(
