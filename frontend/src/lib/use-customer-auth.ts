@@ -58,6 +58,14 @@ export function useCustomerAuth() {
     };
   }, []);
 
+  useEffect(() => {
+    const onAuthChange = () => {
+      void refresh();
+    };
+    window.addEventListener("gs:customer-auth", onAuthChange);
+    return () => window.removeEventListener("gs:customer-auth", onAuthChange);
+  }, [refresh]);
+
   const logout = useCallback(async () => {
     await apiFetch("/api/auth/logout", { method: "POST" });
     setProfile(null);

@@ -418,6 +418,7 @@ export function SettingsTab() {
     gstin: string;
     is_gst_registered: boolean;
     phone: string;
+    email: string;
     address_line1: string;
     city: string;
     state: string;
@@ -607,6 +608,11 @@ export function SettingsTab() {
             <input value={store.gstin || ""} onChange={(e) => setStore({ ...store, gstin: e.target.value })} placeholder="GSTIN" className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num" />
             <input value={store.invoice_prefix || ""} onChange={(e) => setStore({ ...store, invoice_prefix: e.target.value })} placeholder="Invoice Prefix" className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num" />
             <input value={store.phone || ""} onChange={(e) => setStore({ ...store, phone: e.target.value })} placeholder="Phone" className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num" />
+            <input value={store.email || ""} onChange={(e) => setStore({ ...store, email: e.target.value })} placeholder="Store Email" className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]" />
+            <input value={store.address_line1 || ""} onChange={(e) => setStore({ ...store, address_line1: e.target.value })} placeholder="Address Line 1" className="sm:col-span-2 px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]" />
+            <input value={store.city || ""} onChange={(e) => setStore({ ...store, city: e.target.value })} placeholder="City" className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]" />
+            <input value={store.state || ""} onChange={(e) => setStore({ ...store, state: e.target.value })} placeholder="State" className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]" />
+            <input value={store.pincode || ""} onChange={(e) => setStore({ ...store, pincode: e.target.value })} placeholder="Pincode" className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num" />
             <input value={store.receipt_footer || ""} onChange={(e) => setStore({ ...store, receipt_footer: e.target.value })} placeholder="Receipt Footer" className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]" />
           </div>
           <button type="submit" className="px-4 py-2 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] font-semibold">

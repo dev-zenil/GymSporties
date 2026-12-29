@@ -61,12 +61,14 @@ class StaffMfaVerifyPayload(BaseModel):
 
 def _normalize_mobile(mobile: str) -> str:
     digits = "".join(ch for ch in mobile if ch.isdigit())
+    if len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
     if len(digits) == 10:
         return f"+91{digits}"
     if digits.startswith("91") and len(digits) == 12:
         return f"+{digits}"
     if mobile.startswith("+"):
-        return mobile.strip()
+        return f"+{digits}" if digits else mobile.strip()
     return f"+{digits}" if digits else mobile.strip()
 
 
@@ -135,6 +137,10 @@ def direct_customer_login(
         raise HTTPException(status_code=500, detail="No active store configured")
 
     customer = db.scalar(select(Customer).where(Customer.mobile == mobile))
+    if not customer:
+        digits = "".join(ch for ch in mobile if ch.isdigit())
+        if len(digits) >= 10:
+            customer = db.scalar(select(Customer).where(Customer.mobile.endswith(digits[-10:])))
     if not customer:
         if not clean_name:
             raise HTTPException(status_code=400, detail="Please enter your name to create an account")
@@ -235,6 +241,10 @@ def verify_otp(payload: OtpVerifyPayload, request: Request, response: Response, 
         if not store:
             raise HTTPException(status_code=500, detail="No active store configured")
         customer = db.scalar(select(Customer).where(Customer.mobile == mobile))
+    if not customer:
+        digits = "".join(ch for ch in mobile if ch.isdigit())
+        if len(digits) >= 10:
+            customer = db.scalar(select(Customer).where(Customer.mobile.endswith(digits[-10:])))
         if not customer:
             customer = Customer(
                 store_id=store.id,
@@ -342,7 +352,8 @@ def verify_otp(payload: OtpVerifyPayload, request: Request, response: Response, 
 
 @router.post("/api/staff/login")
 def staff_password_login(payload: StaffLoginPayload, request: Request, response: Response, db: Session = Depends(get_db)):
-    user = db.scalar(select(User).where(User.username == payload.username.strip(), User.is_active.is_(True)))
+    uname = payload.username.strip().lower()
+    user = db.scalar(select(User).where(func.lower(User.username) == uname, User.is_active.is_(True)))
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid username or password")
 

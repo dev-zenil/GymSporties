@@ -30,6 +30,7 @@ function LoginContent() {
           full_name: needsName ? fullName.trim() || null : null,
         }),
       });
+      window.dispatchEvent(new Event("gs:customer-auth"));
       window.dispatchEvent(new Event("gs:storefront-counts"));
       router.push(nextUrl);
       router.refresh();
