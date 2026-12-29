@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Award, CheckCircle2, Clock, Gift, Lock } from "lucide-react";
 import { StorefrontShell } from "@/components/storefront-shell";
+import { LoadingScreen } from "@/components/loading-screen";
 import { apiFetch } from "@/lib/api";
 import { formatDateShort, formatINR } from "@/lib/format";
 import { useCustomerAuth } from "@/lib/use-customer-auth";
@@ -98,7 +99,7 @@ export default function RewardsPage() {
         )}
 
         {authLoading ? (
-          <div className="p-6 text-sm">Loading rewards...</div>
+          <LoadingScreen fullScreen={false} label="Loading rewards..." />
         ) : !profile ? (
           <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-8 text-center space-y-3">
             <Award className="w-8 h-8 mx-auto text-[var(--gs-primary)]" />
@@ -111,7 +112,7 @@ export default function RewardsPage() {
             </Link>
           </div>
         ) : !data ? (
-          <div className="p-6 text-sm">Loading cycle data...</div>
+          <LoadingScreen fullScreen={false} label="Loading cycle data..." />
         ) : (
           <div className="space-y-6">
             {/* Cycle Summary */}
@@ -157,7 +158,7 @@ export default function RewardsPage() {
                 <div className="space-y-1">
                   <h2 className="font-display font-bold text-base">Cycle starts on your first product purchase</h2>
                   <p className="text-xs text-[var(--gs-on-surface-variant)]">
-                    Complete your first supplement order at our Indiranagar counter to begin your 365-day reward clock.
+                    Complete your first supplement order at our store counter to begin your 365-day reward clock.
                   </p>
                 </div>
               )}

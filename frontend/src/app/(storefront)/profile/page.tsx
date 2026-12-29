@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { StorefrontShell } from "@/components/storefront-shell";
+import { LoadingScreen } from "@/components/loading-screen";
 import { apiFetch } from "@/lib/api";
 import { formatDateShort, formatDateTime, formatINR } from "@/lib/format";
 import { resolveLoyaltyProgress } from "@/lib/loyalty";
@@ -200,7 +201,7 @@ export default function ProfilePage() {
         </div>
 
         {authLoading ? (
-          <div className="p-6 text-sm text-[#ADABAA]">Loading account...</div>
+          <LoadingScreen fullScreen={false} label="Loading your account..." />
         ) : !profile ? (
           <div className="rounded-[20px] border border-[#313030] bg-[#121212] p-8 text-center space-y-3">
             <User className="w-8 h-8 mx-auto text-[#FFB70F]" />
@@ -209,7 +210,7 @@ export default function ProfilePage() {
               href="/login?next=/profile"
               className="inline-flex items-center h-11 px-6 rounded-full bg-[#FFB70F] text-black text-sm font-bold"
             >
-              Sign in with OTP
+              Sign in with Mobile
             </Link>
           </div>
         ) : (
@@ -341,7 +342,7 @@ export default function ProfilePage() {
                   <h2 className="font-display font-bold text-base">Personal Information</h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <label className="space-y-1">
-                      <span className="text-xs font-semibold">Mobile (OTP Verified)</span>
+                      <span className="text-xs font-semibold">Mobile Number</span>
                       <input
                         type="text"
                         disabled
@@ -483,7 +484,7 @@ export default function ProfilePage() {
                   </div>
                 ) : (
                   <p className="text-sm text-[var(--gs-on-surface-variant)]">
-                    No active membership. Ask at our Indiranagar counter to join or renew.
+                    No active membership. Ask at our store counter to join or renew.
                   </p>
                 )}
 

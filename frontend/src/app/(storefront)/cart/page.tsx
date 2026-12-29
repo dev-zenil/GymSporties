@@ -5,6 +5,7 @@ import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { Award, MapPin, Minus, Plus, QrCode, ShoppingBag, Store, Trash2 } from "lucide-react";
 import { StorefrontShell } from "@/components/storefront-shell";
+import { LoadingScreen } from "@/components/loading-screen";
 import { apiFetch } from "@/lib/api";
 import { formatINR } from "@/lib/format";
 import { resolveLoyaltyProgress } from "@/lib/loyalty";
@@ -131,7 +132,7 @@ export default function CartPage() {
         </div>
 
         {authLoading ? (
-          <div className="p-8 text-sm text-[#ADABAA]">Loading cart...</div>
+          <LoadingScreen fullScreen={false} label="Loading your pickup cart..." />
         ) : !profile ? (
           <div className="rounded-[20px] border border-[#313030] bg-[#121212] p-10 text-center space-y-4">
             <p className="font-display text-xl font-bold text-white">

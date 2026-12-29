@@ -4,10 +4,10 @@ import io
 import secrets
 import uuid
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import asc, desc, func, select
+from sqlalchemy import asc, desc, func, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
@@ -71,7 +71,7 @@ class ProductCreatePayload(BaseModel):
     is_tax_inclusive: bool = True
     is_featured: bool = False
     image_url: str | None = None
-    variant_sku: str
+    variant_sku: str | None = None
     variant_name: str
     size_label: str | None = None
     flavour_label: str | None = None
@@ -180,7 +180,11 @@ def list_stock_locations(
     db: Session = Depends(get_db),
 ):
     locs = db.scalars(
-        select(StockLocation).where(StockLocation.store_id == principal.user.store_id, StockLocation.is_active.is_(True))
+        select(StockLocation).where(
+            StockLocation.store_id == principal.user.store_id,
+            StockLocation.is_active.is_(True),
+            StockLocation.location_type == "STORE",
+        )
     ).all()
     return {
         "locations": [
@@ -392,6 +396,66 @@ def create_category(
     return {"id": str(cat.id), "name": cat.name, "slug": cat.slug}
 
 
+@router.patch("/categories/{category_id}")
+def update_category(
+    category_id: uuid.UUID,
+    payload: CategoryCreatePayload,
+    principal: StaffPrincipal = Depends(require_permission("inventory.manage")),
+    db: Session = Depends(get_db),
+):
+    cat = db.get(Category, category_id)
+    if not cat:
+        raise HTTPException(status_code=404, detail="Category not found")
+    name = payload.name.strip()
+    slug = "-".join(name.lower().replace("&", " ").split())
+    existing = db.scalar(
+        select(Category).where(
+            Category.id != cat.id,
+            (Category.slug == slug) | (Category.name.ilike(name)),
+        )
+    )
+    if existing:
+        raise HTTPException(status_code=409, detail=f"Category '{existing.name}' already exists")
+    old_name = cat.name
+    cat.name = name
+    cat.slug = slug
+    record_audit(
+        db,
+        actor_user_id=principal.user.id,
+        store_id=principal.user.store_id,
+        action="category.updated",
+        entity_type="category",
+        entity_id=str(cat.id),
+        details={"old_name": old_name, "new_name": name, "slug": slug},
+    )
+    db.commit()
+    return {"id": str(cat.id), "name": cat.name, "slug": cat.slug}
+
+
+@router.delete("/categories/{category_id}")
+def delete_category(
+    category_id: uuid.UUID,
+    principal: StaffPrincipal = Depends(require_permission("inventory.manage")),
+    db: Session = Depends(get_db),
+):
+    cat = db.get(Category, category_id)
+    if not cat:
+        raise HTTPException(status_code=404, detail="Category not found")
+    db.execute(update(Product).where(Product.category_id == cat.id).values(category_id=None))
+    record_audit(
+        db,
+        actor_user_id=principal.user.id,
+        store_id=principal.user.store_id,
+        action="category.deleted",
+        entity_type="category",
+        entity_id=str(cat.id),
+        details={"name": cat.name, "slug": cat.slug},
+    )
+    db.delete(cat)
+    db.commit()
+    return {"deleted": True, "id": str(category_id)}
+
+
 @router.post("/check-duplicate")
 def check_product_duplicate(
     payload: DuplicateCheckPayload,
@@ -423,7 +487,17 @@ def create_product(
     principal: StaffPrincipal = Depends(require_permission("inventory.manage")),
     db: Session = Depends(get_db),
 ):
-    norm_sku = payload.variant_sku.strip().upper()
+    raw_sku = (payload.variant_sku or "").strip().upper()
+    if not raw_sku:
+        existing_skus = db.scalars(
+            select(ProductVariant.sku).where(ProductVariant.store_id == principal.user.store_id)
+        ).all()
+        max_num = 1000
+        for s in existing_skus:
+            if s.startswith("GS-") and s[3:].isdigit():
+                max_num = max(max_num, int(s[3:]))
+        raw_sku = f"GS-{max_num + 1:04d}"
+    norm_sku = raw_sku
     norm_slug = payload.slug.strip().lower()
     if db.scalar(select(ProductVariant).where(ProductVariant.store_id == principal.user.store_id, ProductVariant.sku == norm_sku)):
         raise HTTPException(status_code=409, detail=f"SKU '{norm_sku}' already exists in database")
@@ -1569,3 +1643,447 @@ def import_inventory_csv(
     db.add(job)
     db.commit()
     return {"total_rows": total, "success_rows": success, "errors": errors}
+
+
+@router.get("/purchases/template-xlsx")
+def download_purchase_template_xlsx(
+    _principal: StaffPrincipal = Depends(require_permission("purchase.manage")),
+):
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "PurchaseItems"
+    headers = [
+        "sku",
+        "product_name",
+        "variant_name",
+        "brand",
+        "category",
+        "barcode",
+        "batch_number",
+        "quantity",
+        "unit_cost_inr",
+        "mrp_inr",
+        "regular_price_inr",
+        "member_price_inr",
+        "expiry_date",
+        "hsn_code",
+        "gst_rate_pct",
+    ]
+    ws.append(headers)
+    ws.append([
+        "GS-WHEY-1KG",
+        "Whey Isolate 1kg",
+        "1 kg Chocolate",
+        "GymSporties",
+        "Whey & Protein",
+        "8901234500011",
+        "B26-12A",
+        10,
+        1800,
+        2999,
+        2699,
+        2399,
+        "2027-12-31",
+        "2106",
+        18,
+    ])
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="purchase-import-template.xlsx"'},
+    )
+
+
+@router.post("/purchases/import-excel")
+async def import_purchase_excel(
+    file: UploadFile = File(...),
+    supplier_id: str | None = Form(default=None),
+    supplier_invoice_number: str | None = Form(default=None),
+    principal: StaffPrincipal = Depends(require_permission("purchase.manage")),
+    db: Session = Depends(get_db),
+):
+    from openpyxl import load_workbook
+
+    raw = await file.read()
+    filename = (file.filename or "purchase.xlsx").lower()
+    rows_dicts: list[dict[str, str]] = []
+
+    if filename.endswith(".csv"):
+        text = raw.decode("utf-8-sig", errors="replace")
+        reader = csv.DictReader(io.StringIO(text))
+        for r in reader:
+            rows_dicts.append({(k or "").strip().lower(): (v or "").strip() for k, v in r.items() if k})
+    else:
+        wb = load_workbook(io.BytesIO(raw), data_only=True)
+        ws = wb.active
+        all_rows = list(ws.iter_rows(values_only=True))
+        if not all_rows:
+            raise HTTPException(status_code=400, detail="Uploaded Excel file is empty")
+        headers = [str(h or "").strip().lower().replace(" ", "_") for h in all_rows[0]]
+        for vals in all_rows[1:]:
+            if not any(v is not None and str(v).strip() != "" for v in vals):
+                continue
+            row_map: dict[str, str] = {}
+            for i, h in enumerate(headers):
+                if not h or i >= len(vals):
+                    continue
+                val = vals[i]
+                if isinstance(val, datetime):
+                    row_map[h] = val.date().isoformat()
+                elif isinstance(val, date):
+                    row_map[h] = val.isoformat()
+                elif val is not None:
+                    row_map[h] = str(val).strip()
+                else:
+                    row_map[h] = ""
+            rows_dicts.append(row_map)
+
+    if not rows_dicts:
+        raise HTTPException(status_code=400, detail="No purchase rows found in uploaded file")
+
+    store_loc = db.scalar(
+        select(StockLocation).where(
+            StockLocation.store_id == principal.user.store_id,
+            StockLocation.location_type == "STORE",
+            StockLocation.is_active.is_(True),
+        )
+    )
+    if not store_loc:
+        raise HTTPException(status_code=500, detail="Store stock location not found")
+
+    sup: Supplier | None = None
+    if supplier_id:
+        try:
+            sup = db.get(Supplier, uuid.UUID(supplier_id))
+        except ValueError:
+            sup = None
+    if not sup:
+        sup = db.scalar(select(Supplier).where(Supplier.store_id == principal.user.store_id, Supplier.is_active.is_(True)))
+    if not sup:
+        sup = Supplier(store_id=principal.user.store_id, name="General Supplier")
+        db.add(sup)
+        db.flush()
+
+    grn = GoodsReceipt(
+        store_id=principal.user.store_id,
+        supplier_id=sup.id,
+        location_id=store_loc.id,
+        grn_number=f"GRN-{secrets.token_hex(4).upper()}",
+        received_by_user_id=principal.user.id,
+        notes=f"Purchase Excel import ({file.filename})",
+    )
+    db.add(grn)
+    db.flush()
+
+    def _pick(row: dict[str, str], *keys: str) -> str:
+        for k in keys:
+            if row.get(k):
+                return row[k].strip()
+        return ""
+
+    def _num(val: str, default: float = 0.0) -> float:
+        try:
+            return float(val.replace(",", "").strip()) if val else default
+        except ValueError:
+            return default
+
+    total_rows = len(rows_dicts)
+    added_items = 0
+    created_skus = 0
+    total_qty = 0
+    total_cost_paise = 0
+    errors: list[dict] = []
+
+    for idx, row in enumerate(rows_dicts, start=2):
+        try:
+            sku = _pick(row, "sku", "item_code", "product_code")
+            pname = _pick(row, "product_name", "name", "item_name", "product")
+            vname = _pick(row, "variant_name", "variant", "size") or "Standard"
+            barcode = _pick(row, "barcode", "ean", "upc")
+            qty = int(_num(_pick(row, "quantity", "qty", "units"), 0))
+            if qty <= 0:
+                raise ValueError("Quantity must be > 0")
+            if not sku and not pname:
+                raise ValueError("SKU or Product Name is required")
+
+            variant: ProductVariant | None = None
+            if sku:
+                variant = db.scalar(
+                    select(ProductVariant).where(
+                        ProductVariant.store_id == principal.user.store_id,
+                        func.lower(ProductVariant.sku) == sku.lower(),
+                    )
+                )
+            if not variant and barcode:
+                vb = db.scalar(
+                    select(VariantBarcode).where(
+                        VariantBarcode.store_id == principal.user.store_id,
+                        VariantBarcode.barcode == barcode,
+                    )
+                )
+                if vb:
+                    variant = db.get(ProductVariant, vb.variant_id)
+
+            unit_cost_paise = round(_num(_pick(row, "unit_cost_inr", "unit_cost", "cost_inr", "purchase_price", "cost"), 0) * 100)
+            mrp_paise = round(_num(_pick(row, "mrp_inr", "mrp"), 0) * 100)
+            reg_paise = round(_num(_pick(row, "regular_price_inr", "regular_price", "selling_price", "price"), 0) * 100)
+            mem_paise = round(_num(_pick(row, "member_price_inr", "member_price"), 0) * 100)
+
+            if not variant:
+                final_sku = sku or f"GS-{secrets.token_hex(3).upper()}"
+                final_name = pname or final_sku
+                brand_name = _pick(row, "brand", "brand_name")
+                cat_name = _pick(row, "category", "category_name")
+
+                brand_id = None
+                if brand_name:
+                    b = db.scalar(select(Brand).where(func.lower(Brand.name) == brand_name.lower()))
+                    if not b:
+                        b = Brand(name=brand_name, slug=f"{brand_name.lower().replace(' ', '-')}-{secrets.token_hex(2)}")
+                        db.add(b)
+                        db.flush()
+                    brand_id = b.id
+
+                cat_id = None
+                if cat_name:
+                    c = db.scalar(select(Category).where(func.lower(Category.name) == cat_name.lower()))
+                    if not c:
+                        c = Category(name=cat_name, slug=f"{cat_name.lower().replace(' ', '-')}-{secrets.token_hex(2)}")
+                        db.add(c)
+                        db.flush()
+                    cat_id = c.id
+
+                slug_base = "".join(ch if ch.isalnum() else "-" for ch in final_name.lower()).strip("-") or "product"
+                prod = Product(
+                    store_id=principal.user.store_id,
+                    brand_id=brand_id,
+                    category_id=cat_id,
+                    name=final_name,
+                    slug=f"{slug_base[:60]}-{secrets.token_hex(2)}",
+                    hsn_code=_pick(row, "hsn_code", "hsn") or None,
+                    gst_rate_bps=round(_num(_pick(row, "gst_rate_pct", "gst_pct", "gst"), 0) * 100),
+                )
+                db.add(prod)
+                db.flush()
+
+                eff_reg = reg_paise or mrp_paise or unit_cost_paise
+                eff_mrp = mrp_paise or eff_reg
+                eff_mem = mem_paise or eff_reg
+                variant = ProductVariant(
+                    store_id=principal.user.store_id,
+                    product_id=prod.id,
+                    sku=final_sku,
+                    name=vname,
+                    mrp_paise=eff_mrp,
+                    regular_price_paise=eff_reg,
+                    member_price_paise=eff_mem,
+                )
+                db.add(variant)
+                db.flush()
+                db.add(
+                    VariantBarcode(
+                        store_id=principal.user.store_id,
+                        variant_id=variant.id,
+                        barcode=barcode or f"GS{secrets.token_hex(4).upper()}",
+                        barcode_type="MANUFACTURER" if barcode else "INTERNAL",
+                    )
+                )
+                created_skus += 1
+
+            batch_no = _pick(row, "batch_number", "batch_no", "batch") or f"B-{date.today().strftime('%y%m')}-{secrets.token_hex(2).upper()}"
+            exp_raw = _pick(row, "expiry_date", "expiry", "exp_date")
+            exp_date: date | None = None
+            if exp_raw:
+                try:
+                    exp_date = date.fromisoformat(exp_raw[:10])
+                except ValueError:
+                    exp_date = None
+
+            batch = db.scalar(
+                select(InventoryBatch).where(
+                    InventoryBatch.store_id == principal.user.store_id,
+                    InventoryBatch.variant_id == variant.id,
+                    InventoryBatch.batch_number == batch_no,
+                )
+            )
+            if not batch:
+                batch = InventoryBatch(
+                    store_id=principal.user.store_id,
+                    variant_id=variant.id,
+                    batch_number=batch_no,
+                    unit_purchase_cost_paise=unit_cost_paise,
+                    expiry_date=exp_date,
+                )
+                db.add(batch)
+                db.flush()
+
+            bal = db.scalar(
+                select(InventoryBalance).where(
+                    InventoryBalance.batch_id == batch.id,
+                    InventoryBalance.location_id == store_loc.id,
+                ).with_for_update()
+            )
+            if bal:
+                bal.quantity += qty
+            else:
+                db.add(
+                    InventoryBalance(
+                        store_id=principal.user.store_id,
+                        variant_id=variant.id,
+                        batch_id=batch.id,
+                        location_id=store_loc.id,
+                        quantity=qty,
+                    )
+                )
+
+            db.add(
+                GoodsReceiptItem(
+                    goods_receipt_id=grn.id,
+                    variant_id=variant.id,
+                    batch_id=batch.id,
+                    quantity=qty,
+                    unit_cost_paise=unit_cost_paise,
+                )
+            )
+            db.add(
+                StockMovement(
+                    store_id=principal.user.store_id,
+                    variant_id=variant.id,
+                    batch_id=batch.id,
+                    location_id=store_loc.id,
+                    movement_type="GRN",
+                    quantity_delta=qty,
+                    reference_type="GOODS_RECEIPT",
+                    reference_id=str(grn.id),
+                    actor_user_id=principal.user.id,
+                    note=f"Purchase Excel {grn.grn_number}",
+                )
+            )
+            added_items += 1
+            total_qty += qty
+            total_cost_paise += qty * unit_cost_paise
+        except Exception as exc:
+            errors.append({"row": idx, "error": str(exc)})
+
+    inv_no = (supplier_invoice_number or "").strip() or f"PINV-{grn.grn_number}"
+    if added_items > 0:
+        db.add(
+            SupplierInvoice(
+                store_id=principal.user.store_id,
+                supplier_id=sup.id,
+                goods_receipt_id=grn.id,
+                invoice_number=inv_no,
+                total_paise=total_cost_paise,
+                paid_paise=0,
+                status="UNPAID",
+            )
+        )
+
+    db.add(
+        ImportJob(
+            store_id=principal.user.store_id,
+            import_type="PURCHASE_EXCEL",
+            filename=file.filename or "purchase.xlsx",
+            total_rows=total_rows,
+            success_rows=added_items,
+            error_rows_json=errors,
+            uploaded_by_user_id=principal.user.id,
+        )
+    )
+    record_audit(
+        db,
+        store_id=principal.user.store_id,
+        actor_type="STAFF",
+        actor_id=str(principal.user.id),
+        action="PURCHASE_EXCEL_IMPORTED",
+        entity_type="goods_receipt",
+        entity_id=str(grn.id),
+        meta={"grn_number": grn.grn_number, "added_items": added_items, "total_qty": total_qty},
+    )
+    db.commit()
+    return {
+        "grn_number": grn.grn_number,
+        "invoice_number": inv_no,
+        "total_rows": total_rows,
+        "added_items": added_items,
+        "created_skus": created_skus,
+        "total_qty": total_qty,
+        "total_cost_paise": total_cost_paise,
+        "errors": errors,
+    }
+
+
+class BestSellersUpdatePayload(BaseModel):
+    product_ids: list[uuid.UUID]
+
+
+@router.get("/best-sellers")
+def get_best_sellers_manager(
+    principal: StaffPrincipal = Depends(require_permission("inventory.view")),
+    db: Session = Depends(get_db),
+):
+    cats = db.scalars(
+        select(Category).where(Category.is_active.is_(True)).order_by(asc(Category.sort_order), asc(Category.name))
+    ).all()
+    products = db.scalars(
+        select(Product)
+        .options(joinedload(Product.variants), joinedload(Product.brand), joinedload(Product.category))
+        .where(Product.store_id == principal.user.store_id, Product.is_active.is_(True))
+        .order_by(asc(Product.name))
+    ).unique().all()
+
+    return {
+        "categories": [{"id": str(c.id), "name": c.name} for c in cats],
+        "products": [
+            {
+                "id": str(p.id),
+                "name": p.name,
+                "category_id": str(p.category_id) if p.category_id else None,
+                "category_name": p.category.name if p.category else "Uncategorized",
+                "brand_name": p.brand.name if p.brand else None,
+                "is_featured": p.is_featured,
+                "skus": [v.sku for v in p.variants if v.is_active],
+                "regular_price_paise": next(
+                    (v.regular_price_paise for v in p.variants if v.is_active),
+                    0,
+                ),
+            }
+            for p in products
+        ],
+    }
+
+
+@router.put("/best-sellers")
+def update_best_sellers(
+    payload: BestSellersUpdatePayload,
+    principal: StaffPrincipal = Depends(require_permission("inventory.manage")),
+    db: Session = Depends(get_db),
+):
+    selected_ids = set(payload.product_ids)
+    products = db.scalars(
+        select(Product).where(Product.store_id == principal.user.store_id, Product.is_active.is_(True))
+    ).all()
+    featured_count = 0
+    for p in products:
+        is_sel = p.id in selected_ids
+        p.is_featured = is_sel
+        if is_sel:
+            featured_count += 1
+
+    record_audit(
+        db,
+        store_id=principal.user.store_id,
+        actor_type="STAFF",
+        actor_id=str(principal.user.id),
+        action="BEST_SELLERS_UPDATED",
+        entity_type="product",
+        entity_id="best_sellers",
+        meta={"featured_count": featured_count},
+    )
+    db.commit()
+    return {"ok": True, "featured_count": featured_count}

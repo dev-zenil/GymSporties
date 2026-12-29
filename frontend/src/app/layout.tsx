@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import {
   Afacad_Flux,
   Instrument_Sans,
-  Plus_Jakarta_Sans,
-  Source_Code_Pro,
   Spline_Sans_Mono,
 } from "next/font/google";
 import "./globals.css";
@@ -15,22 +13,10 @@ const afacadFlux = Afacad_Flux({
   weight: ["500", "600", "700"],
 });
 
-const jakarta = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-});
-
 const instrument = Instrument_Sans({
   variable: "--font-instrument",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
-});
-
-const sourceCode = Source_Code_Pro({
-  variable: "--font-source-code",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
 });
 
 const splineMono = Spline_Sans_Mono({
@@ -53,9 +39,9 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${afacadFlux.variable} ${jakarta.variable} ${instrument.variable} ${sourceCode.variable} ${splineMono.variable} h-full antialiased`}
+      className={`${afacadFlux.variable} ${instrument.variable} ${splineMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      <body className="min-h-full flex flex-col font-sans">
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { PackageCheck, Plus } from "lucide-react";
+import { Download, FileSpreadsheet, Plus, Upload } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { formatINR } from "@/lib/format";
 
@@ -18,41 +18,29 @@ export function PurchasesTab() {
   const [suppliers, setSuppliers] = useState<Array<{ id: string; name: string; phone: string | null; gstin: string | null; payable_paise: number }>>([]);
   const [pos, setPos] = useState<PoSummary[]>([]);
   const [invoices, setInvoices] = useState<Array<{ id: string; supplier_id: string; supplier_name: string; invoice_number: string; total_paise: number; paid_paise: number; status: string }>>([]);
-  const [variants, setVariants] = useState<Array<{ variant_id: string; sku: string; product_name: string }>>([]);
-  const [locations, setLocations] = useState<Array<{ id: string; code: string; name: string }>>([]);
 
   const [supName, setSupName] = useState("");
   const [supPhone, setSupPhone] = useState("");
   const [supGstin, setSupGstin] = useState("");
 
-  // Quick GRN
-  const [grnSupId, setGrnSupId] = useState("");
-  const [grnLocId, setGrnLocId] = useState("");
-  const [grnVarId, setGrnVarId] = useState("");
-  const [grnBatch, setGrnBatch] = useState("");
-  const [grnQty, setGrnQty] = useState("10");
-  const [grnCostInr, setGrnCostInr] = useState("1800");
-  const [grnExp, setGrnExp] = useState("2027-12-31");
-  const [grnInvNo, setGrnInvNo] = useState("");
+  const [excelFile, setExcelFile] = useState<File | null>(null);
+  const [excelSupId, setExcelSupId] = useState("");
+  const [excelInvNo, setExcelInvNo] = useState("");
+  const [uploadingExcel, setUploadingExcel] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [sRes, pRes, iRes, invOv, locRes] = await Promise.all([
+    const [sRes, pRes, iRes] = await Promise.all([
       apiFetch<{ suppliers: typeof suppliers }>("/api/inventory/suppliers"),
       apiFetch<{ purchase_orders: PoSummary[] }>("/api/inventory/purchase-orders"),
       apiFetch<{ invoices: typeof invoices }>("/api/inventory/supplier-invoices"),
-      apiFetch<{ variants: typeof variants }>("/api/inventory/overview"),
-      apiFetch<{ locations: typeof locations }>("/api/inventory/locations"),
     ]);
     setSuppliers(sRes.suppliers);
     setPos(pRes.purchase_orders);
     setInvoices(iRes.invoices);
-    setVariants(invOv.variants);
-    setLocations(locRes.locations);
-    if (sRes.suppliers[0] && !grnSupId) setGrnSupId(sRes.suppliers[0].id);
-    if (locRes.locations[0] && !grnLocId) setGrnLocId(locRes.locations[0].id);
-    if (invOv.variants[0] && !grnVarId) setGrnVarId(invOv.variants[0].variant_id);
-  }, [grnSupId, grnLocId, grnVarId]);
+    if (sRes.suppliers[0] && !excelSupId) setExcelSupId(sRes.suppliers[0].id);
+  }, [excelSupId]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -73,31 +61,6 @@ export function PurchasesTab() {
     await load();
   };
 
-  const handleReceiveGrn = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = await apiFetch<{ grn_number: string }>("/api/inventory/goods-receipts", {
-      method: "POST",
-      body: JSON.stringify({
-        supplier_id: grnSupId,
-        location_id: grnLocId,
-        supplier_invoice_number: grnInvNo || null,
-        items: [
-          {
-            variant_id: grnVarId,
-            batch_number: grnBatch,
-            quantity: Number(grnQty),
-            unit_cost_paise: Math.round(Number(grnCostInr) * 100),
-            expiry_date: grnExp || null,
-          },
-        ],
-      }),
-    });
-    setGrnBatch("");
-    setGrnInvNo("");
-    setMsg(`Goods Receipt ${res.grn_number} posted.`);
-    await load();
-  };
-
   const handlePaySupplier = async (inv: (typeof invoices)[0]) => {
     const balance = inv.total_paise - inv.paid_paise;
     if (balance <= 0) return;
@@ -115,6 +78,42 @@ export function PurchasesTab() {
     await load();
   };
 
+  const handleImportPurchaseExcel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!excelFile) return;
+    setUploadingExcel(true);
+    setMsg(null);
+    setErr(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", excelFile);
+      if (excelSupId) fd.append("supplier_id", excelSupId);
+      if (excelInvNo.trim()) fd.append("supplier_invoice_number", excelInvNo.trim());
+      const res = await fetch("/api/inventory/purchases/import-excel", {
+        method: "POST",
+        credentials: "include",
+        body: fd,
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.detail || `Import failed (${res.status})`);
+      }
+      const data = await res.json();
+      setExcelFile(null);
+      setExcelInvNo("");
+      setMsg(
+        `Purchase Excel imported (${data.grn_number}): ${data.added_items} item(s), ${data.total_qty} unit(s) added to Store Inventory${
+          data.created_skus ? ` (${data.created_skus} new SKU(s) created)` : ""
+        }.`
+      );
+      await load();
+    } catch (e2: unknown) {
+      setErr(e2 instanceof Error ? e2.message : "Purchase Excel import failed");
+    } finally {
+      setUploadingExcel(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -126,47 +125,65 @@ export function PurchasesTab() {
           {msg}
         </div>
       )}
+      {err && (
+        <div className="p-3 rounded-[6px] bg-[var(--gs-error-container)] text-[var(--gs-on-error-container)] text-xs font-semibold">
+          {err}
+        </div>
+      )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <form
-          onSubmit={handleReceiveGrn}
-          className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4 space-y-3 text-xs"
-        >
+      {/* Upload Purchase Excel -> Add all items directly to Store Inventory */}
+      <form
+        onSubmit={handleImportPurchaseExcel}
+        className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4 space-y-3 text-xs"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 font-display font-bold text-sm">
-            <PackageCheck className="w-4 h-4 text-[var(--gs-primary)]" />
-            <span>Receive Batch (GRN)</span>
+            <FileSpreadsheet className="w-4 h-4 text-[var(--gs-primary)]" />
+            <span>Upload Purchase Excel (.xlsx / .csv) → Add to Inventory</span>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <select value={grnSupId} onChange={(e) => setGrnSupId(e.target.value)} className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]">
-              {suppliers.map((s) => (
-                <option key={s.id} value={s.id}>{s.name}</option>
-              ))}
-            </select>
-            <select value={grnLocId} onChange={(e) => setGrnLocId(e.target.value)} className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]">
-              {locations.map((l) => (
-                <option key={l.id} value={l.id}>{l.name}</option>
-              ))}
-            </select>
-          </div>
-          <select value={grnVarId} onChange={(e) => setGrnVarId(e.target.value)} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]">
-            {variants.map((v) => (
-              <option key={v.variant_id} value={v.variant_id}>{v.sku} — {v.product_name}</option>
+          <a
+            href="/api/inventory/purchases/template-xlsx"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-semibold hover:border-[var(--gs-primary)]"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Download Template</span>
+          </a>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-center">
+          <select
+            value={excelSupId}
+            onChange={(e) => setExcelSupId(e.target.value)}
+            className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]"
+          >
+            {suppliers.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
             ))}
           </select>
-          <div className="grid grid-cols-3 gap-2">
-            <input required placeholder="Batch No." value={grnBatch} onChange={(e) => setGrnBatch(e.target.value)} className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] font-mono-num" />
-            <input required type="number" min="1" placeholder="Qty" value={grnQty} onChange={(e) => setGrnQty(e.target.value)} className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] font-mono-num" />
-            <input required type="number" placeholder="Unit Cost ₹" value={grnCostInr} onChange={(e) => setGrnCostInr(e.target.value)} className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] font-mono-num" />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <input type="date" value={grnExp} onChange={(e) => setGrnExp(e.target.value)} className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)]" />
-            <input placeholder="Supplier Invoice No. (optional)" value={grnInvNo} onChange={(e) => setGrnInvNo(e.target.value)} className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] font-mono-num" />
-          </div>
-          <button type="submit" className="px-4 py-2 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] font-semibold">
-            Post Goods Receipt
+          <input
+            placeholder="Supplier Invoice No. (optional)"
+            value={excelInvNo}
+            onChange={(e) => setExcelInvNo(e.target.value)}
+            className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num"
+          />
+          <input
+            type="file"
+            required
+            accept=".xlsx,.csv"
+            onChange={(e) => setExcelFile(e.target.files?.[0] || null)}
+            className="px-2 py-1.5 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]"
+          />
+          <button
+            type="submit"
+            disabled={uploadingExcel || !excelFile}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] font-semibold disabled:opacity-50"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>{uploadingExcel ? "Importing..." : "Upload & Add to Inventory"}</span>
           </button>
-        </form>
+        </div>
+      </form>
 
+      <div>
         <form
           onSubmit={handleAddSupplier}
           className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4 space-y-3 text-xs"

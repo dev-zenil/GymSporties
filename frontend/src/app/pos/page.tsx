@@ -171,7 +171,7 @@ export default function PosPage() {
   const [membershipPlans, setMembershipPlans] = useState<MembershipPlanItem[]>([]);
 
   // Customer & Cart state
-  const [lookupInput, setLookupInput] = useState("98765 43210");
+  const [lookupInput, setLookupInput] = useState("");
   const [customer, setCustomer] = useState<PosCustomer | null>(null);
   const [customerMatches, setCustomerMatches] = useState<
     Array<{ id: string; mobile: string; full_name: string }>
@@ -303,7 +303,7 @@ export default function PosPage() {
     if (item.store_stock <= 0) {
       setStatusBanner({
         type: "err",
-        text: `${item.product_name} has 0 store stock. Transfer from warehouse first.`,
+        text: `${item.product_name} has 0 store stock.`,
       });
       return;
     }
@@ -357,7 +357,11 @@ export default function PosPage() {
     async (inputOverride?: string, customerId?: string, silentNameSearch = false) => {
       const val = (inputOverride ?? lookupInput).trim();
       if (!val && !customerId) return;
-      if (!silentNameSearch) setStatusBanner(null);
+      if (!silentNameSearch) {
+        setStatusBanner(null);
+        setShowSavedCartPrompt(false);
+        setCartMergedNotice(false);
+      }
       const isQr = val.includes(".") && val.length > 30;
       const digitsOnly = val.replace(/\D/g, "");
       const looksLikePhone = digitsOnly.length >= 7 && !/[a-zA-Z]/.test(val);
@@ -384,6 +388,8 @@ export default function PosPage() {
         if (!res.found || !res.customer) {
           if (silentNameSearch) return;
           setCustomer(null);
+          setShowSavedCartPrompt(false);
+          setCartMergedNotice(false);
           if (looksLikePhone) {
             setRegMobile(val);
             setShowQuickRegister(true);
@@ -396,12 +402,13 @@ export default function PosPage() {
           return;
         }
         setCustomer(res.customer);
+        setBillLines((prev) =>
+          prev.map((l) => (l.kind === "PRODUCT" ? { ...l, override_price_paise: null } : l))
+        );
         setLookupInput(res.customer.mobile);
         lastLookedUpRef.current = res.customer.mobile.replace(/\D/g, "").slice(-10);
         setCartMergedNotice(false);
-        if (res.customer.saved_cart_items.length > 0) {
-          setShowSavedCartPrompt(true);
-        }
+        setShowSavedCartPrompt(res.customer.saved_cart_items.length > 0);
       } catch (err: unknown) {
         if (!silentNameSearch) {
           setStatusBanner({
@@ -440,7 +447,13 @@ export default function PosPage() {
     }
 
     if (!val) {
-      queueMicrotask(() => setCustomerMatches([]));
+      queueMicrotask(() => {
+        setCustomerMatches([]);
+        setCustomer(null);
+        setShowSavedCartPrompt(false);
+        setCartMergedNotice(false);
+        lastLookedUpRef.current = "";
+      });
     }
   }, [lookupInput, staff, customer, handleLookupCustomer]);
 
@@ -885,10 +898,14 @@ export default function PosPage() {
       {/* Responsive Top POS Header */}
       <header className="no-print shrink-0 min-h-14 py-2 px-4 border-b border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
-          <span className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] font-display text-xs font-bold shrink-0">
-            GS
+          <img
+            src="/gs-wordmark.png"
+            alt="GymSporties"
+            className="h-5 sm:h-6 w-auto object-contain shrink-0"
+          />
+          <span className="px-2 py-0.5 rounded-full bg-[#271900] border border-[#FFB70F]/40 text-[#FFB70F] text-[10px] font-bold uppercase tracking-wider shrink-0">
+            POS
           </span>
-          <span className="font-display font-bold text-sm sm:text-base shrink-0">Gym Sporties POS</span>
           <span className="hidden lg:inline text-xs text-[var(--gs-on-surface-variant)] truncate">
             {posStore?.name || "Store"} · Cashier: {staff.full_name}
             {posStore?.is_gst_registered && posStore.gstin ? ` · GSTIN ${posStore.gstin}` : ""}
@@ -1160,6 +1177,22 @@ export default function PosPage() {
                           {customer.active_plan_name || "Member"}
                         </span>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCustomer(null);
+                          setLookupInput("");
+                          setShowSavedCartPrompt(false);
+                          setCartMergedNotice(false);
+                          lastLookedUpRef.current = "";
+                          setBillLines((prev) =>
+                            prev.map((l) => (l.kind === "PRODUCT" ? { ...l, override_price_paise: null } : l))
+                          );
+                        }}
+                        className="text-[11px] text-[var(--gs-on-surface-variant)] hover:text-[var(--gs-error)] underline"
+                      >
+                        Change
+                      </button>
                     </div>
                     <p className="font-mono-num text-xs text-[var(--gs-on-surface-variant)]">
                       365-day progress: {formatINR(customer.loyalty_spend_paise)}
@@ -1214,7 +1247,7 @@ export default function PosPage() {
             )}
 
             {/* Cashier Confirmation Prompt for Saved Cart Merge (PRD §3.3 / T07) */}
-            {showSavedCartPrompt && customer && (
+            {showSavedCartPrompt && customer && customer.saved_cart_items.length > 0 && (
               <div className="rounded-[6px] border border-[var(--gs-primary)] bg-[var(--gs-surface-low)] p-3 space-y-2 text-xs">
                 <p className="font-semibold">
                   Confirm loading {customer.saved_cart_items.length} saved cart item(s) into current bill?
@@ -2009,8 +2042,8 @@ export default function PosPage() {
                       key={fmt}
                       type="button"
                       onClick={() => setPrintFormat(fmt)}
-                      className={`px-2.5 py-1 rounded text-xs font-semibold border whitespace-nowrap ${
-                        printFormat === fmt ? "bg-teal-900 text-white border-teal-900" : "border-neutral-300 hover:bg-neutral-50"
+                      className={`px-2.5 py-1 rounded-full text-xs font-semibold border whitespace-nowrap ${
+                        printFormat === fmt ? "bg-black text-[#FFB70F] border-black" : "border-neutral-300 hover:bg-neutral-50"
                       }`}
                     >
                       {fmt}
@@ -2041,7 +2074,7 @@ export default function PosPage() {
                   <button
                     type="button"
                     onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-teal-900 text-white text-xs font-semibold hover:bg-teal-800 whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-black text-[#FFB70F] text-xs font-bold hover:bg-neutral-900 whitespace-nowrap shrink-0"
                   >
                     <Printer className="w-3.5 h-3.5" />
                     <span>Print</span>

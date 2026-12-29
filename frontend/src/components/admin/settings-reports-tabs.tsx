@@ -227,9 +227,8 @@ export function ReportsTab() {
                 onChange={(e) => setStockLoc(e.target.value)}
                 className="w-full px-2 py-1.5 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]"
               >
-                <option value="ALL">Store + Warehouse</option>
-                <option value="STORE">Store Floor Only</option>
-                <option value="WAREHOUSE">Warehouse Only</option>
+                <option value="ALL">All Store Stock</option>
+                <option value="STORE">Store Floor</option>
               </select>
             </label>
             <label className="space-y-1">
@@ -259,7 +258,7 @@ export function ReportsTab() {
             </label>
           </div>
           <p className="text-[11px] text-[var(--gs-on-surface-variant)]">
-            Store &amp; warehouse batch quantities, purchase costs, and FEFO expiry schedules.
+            Store batch quantities, purchase costs, and FEFO expiry schedules.
           </p>
           {hasPerm("reports.export") ? (
             <div className="flex flex-wrap gap-2 pt-1">

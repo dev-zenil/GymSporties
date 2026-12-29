@@ -284,26 +284,28 @@ export function StaffCustomerProfileView({
       )}
 
       {/* Summary Metrics */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-3.5">
-          <p className="text-[11px] text-[var(--gs-on-surface-variant)]">Lifetime Spend</p>
-          <p className="font-mono-num font-bold text-base mt-0.5">{formatINR(data.summary.lifetime_spend_paise)}</p>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="rounded-[16px] border border-[#313030] bg-[#121212] p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#ADABAA]">Lifetime Spend</p>
+          <p className="font-mono-num font-bold text-xl text-white mt-1">
+            {formatINR(data.summary.lifetime_spend_paise)}
+          </p>
         </div>
-        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-3.5">
-          <p className="text-[11px] text-[var(--gs-on-surface-variant)]">Member Savings</p>
-          <p className="font-mono-num font-bold text-base mt-0.5 text-[var(--gs-primary)]">
+        <div className="rounded-[16px] border border-[#313030] bg-[#121212] p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#ADABAA]">Member Savings</p>
+          <p className="font-mono-num font-bold text-xl text-[#2DD881] mt-1">
             {formatINR(data.summary.lifetime_member_savings_paise)}
           </p>
         </div>
-        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-3.5">
-          <p className="text-[11px] text-[var(--gs-on-surface-variant)]">Invoices / Returns</p>
-          <p className="font-mono-num font-bold text-base mt-0.5">
+        <div className="rounded-[16px] border border-[#313030] bg-[#121212] p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#ADABAA]">Invoices / Returns</p>
+          <p className="font-mono-num font-bold text-xl text-white mt-1">
             {data.summary.invoice_count} / {data.summary.return_count}
           </p>
         </div>
-        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-3.5">
-          <p className="text-[11px] text-[var(--gs-on-surface-variant)]">Credit Dues</p>
-          <p className="font-mono-num font-bold text-base mt-0.5 text-[var(--gs-secondary)]">
+        <div className="rounded-[16px] border border-[#313030] bg-[#121212] p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#ADABAA]">Credit Dues</p>
+          <p className="font-mono-num font-bold text-xl text-[#FFB70F] mt-1">
             {formatINR(data.summary.outstanding_dues_paise)}
           </p>
         </div>
@@ -311,96 +313,171 @@ export function StaffCustomerProfileView({
 
       {/* Memberships & Loyalty */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4 space-y-2.5 text-xs">
-          <div className="flex items-center gap-1.5 font-display font-bold text-sm">
-            <CreditCard className="w-4 h-4 text-[var(--gs-primary)]" />
-            <span>Membership History</span>
+        <div className="rounded-[16px] border border-[#313030] bg-[#121212] p-5 space-y-3 text-xs">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 font-display font-bold text-base text-white">
+              <CreditCard className="w-4 h-4 text-[#FFB70F]" />
+              <span>Membership History</span>
+            </div>
+            <span className="font-mono-num text-[11px] text-[#ADABAA]">{data.memberships.length} plan(s)</span>
           </div>
           {data.memberships.length === 0 ? (
-            <p className="text-[var(--gs-on-surface-variant)]">No memberships purchased.</p>
+            <p className="text-[#ADABAA] py-2">No memberships purchased.</p>
           ) : (
-            data.memberships.map((m) => (
-              <div key={m.id} className="flex justify-between gap-2 py-1.5 border-b border-[var(--gs-outline-variant)] last:border-none">
-                <span>
-                  <strong>{m.plan_name}</strong> ({m.status}) · {formatDateShort(m.starts_at)} – {formatDateShort(m.expires_at)}
-                </span>
-                <span className="font-mono-num font-semibold shrink-0">{formatINR(m.price_paid_paise)}</span>
-              </div>
-            ))
+            <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+              {data.memberships.map((m) => (
+                <div
+                  key={m.id}
+                  className="rounded-[12px] border border-[#313030] bg-[#1C1B1B] p-3 flex items-center justify-between gap-3"
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-white truncate">{m.plan_name}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          m.status === "ACTIVE"
+                            ? "bg-[#2DD881]/15 text-[#2DD881]"
+                            : "bg-[#313030] text-[#ADABAA]"
+                        }`}
+                      >
+                        {m.status}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#ADABAA] font-mono-num">
+                      {formatDateShort(m.starts_at)} – {formatDateShort(m.expires_at)}
+                    </p>
+                  </div>
+                  <span className="font-mono-num font-bold text-sm text-[#FFB70F] shrink-0">
+                    {formatINR(m.price_paid_paise)}
+                  </span>
+                </div>
+              ))}
+            </div>
           )}
         </div>
 
-        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4 space-y-2.5 text-xs">
-          <div className="flex items-center gap-1.5 font-display font-bold text-sm">
-            <Award className="w-4 h-4 text-[var(--gs-secondary)]" />
-            <span>365-Day Loyalty Cycles &amp; Rewards</span>
+        <div className="rounded-[16px] border border-[#313030] bg-[#121212] p-5 space-y-3 text-xs">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 font-display font-bold text-base text-white">
+              <Award className="w-4 h-4 text-[#FFB70F]" />
+              <span>365-Day Loyalty Cycles &amp; Rewards</span>
+            </div>
+            <span className="font-mono-num text-[11px] text-[#ADABAA]">{data.loyalty_cycles.length} cycle(s)</span>
           </div>
           {data.loyalty_cycles.length === 0 ? (
-            <p className="text-[var(--gs-on-surface-variant)]">No loyalty cycle started yet.</p>
+            <p className="text-[#ADABAA] py-2">No loyalty cycle started yet.</p>
           ) : (
-            data.loyalty_cycles.map((cy) => (
-              <div key={cy.id} className="flex justify-between gap-2 py-1.5 border-b border-[var(--gs-outline-variant)]">
-                <span>
-                  Cycle #{cy.cycle_number} ({cy.status}) · {formatDateShort(cy.start_date)} – {formatDateShort(cy.end_date)}
-                </span>
-                <span className="font-mono-num font-bold shrink-0">{formatINR(cy.eligible_spend_paise)}</span>
-              </div>
-            ))
-          )}
-          {data.rewards.map((rw) => (
-            <div key={rw.id} className="flex justify-between text-[11px] pt-1">
-              <span>{rw.title}</span>
-              <span className="font-semibold">{rw.status}</span>
+            <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+              {data.loyalty_cycles.map((cy) => (
+                <div
+                  key={cy.id}
+                  className="rounded-[12px] border border-[#313030] bg-[#1C1B1B] p-3 flex items-center justify-between gap-3"
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-white">Cycle #{cy.cycle_number}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          cy.status === "ACTIVE"
+                            ? "bg-[#2DD881]/15 text-[#2DD881]"
+                            : "bg-[#313030] text-[#ADABAA]"
+                        }`}
+                      >
+                        {cy.status}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#ADABAA] font-mono-num">
+                      {formatDateShort(cy.start_date)} – {formatDateShort(cy.end_date)}
+                    </p>
+                  </div>
+                  <span className="font-mono-num font-bold text-sm text-[#FFB70F] shrink-0">
+                    {formatINR(cy.eligible_spend_paise)}
+                  </span>
+                </div>
+              ))}
+              {data.rewards.map((rw) => (
+                <div
+                  key={rw.id}
+                  className="rounded-[10px] border border-[#313030] bg-[#1C1B1B]/60 px-3 py-2 flex items-center justify-between text-[11px]"
+                >
+                  <span className="text-white font-medium truncate">{rw.title}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-[#271900] text-[#FFB70F] font-semibold shrink-0">
+                    {rw.status}
+                  </span>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
         </div>
       </div>
 
       {/* Full Purchase History */}
-      <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4 space-y-3">
-        <div className="flex items-center gap-1.5 font-display font-bold text-sm">
-          <FileText className="w-4 h-4 text-[var(--gs-primary)]" />
-          <span>All Purchase &amp; Membership Invoices ({data.invoices.length})</span>
+      <div className="rounded-[16px] border border-[#313030] bg-[#121212] p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 font-display font-bold text-base text-white">
+            <FileText className="w-4 h-4 text-[#FFB70F]" />
+            <span>All Purchase &amp; Membership Invoices ({data.invoices.length})</span>
+          </div>
         </div>
         {data.invoices.length === 0 ? (
-          <p className="text-xs text-[var(--gs-on-surface-variant)]">No invoices found.</p>
+          <p className="text-xs text-[#ADABAA]">No invoices found.</p>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-3 max-h-[28rem] overflow-y-auto pr-1">
             {data.invoices.map((inv) => (
-              <div key={inv.id} className="rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] p-3 text-xs space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="font-mono-num font-bold">{inv.invoice_number}</span>
-                    <span className="ml-2 px-1.5 py-0.5 rounded bg-[var(--gs-surface-lowest)] border border-[var(--gs-outline-variant)] text-[10px]">
-                      {inv.invoice_type} · {inv.status}
+              <div
+                key={inv.id}
+                className="rounded-[14px] border border-[#313030] bg-[#1C1B1B] p-4 text-xs space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono-num font-bold text-sm text-white">{inv.invoice_number}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#121212] border border-[#313030] text-[10px] font-semibold uppercase text-[#ADABAA]">
+                      {inv.invoice_type}
                     </span>
-                    <span className="ml-2 font-mono-num text-[var(--gs-on-surface-variant)]">
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                        inv.status === "COMPLETED"
+                          ? "bg-[#2DD881]/15 text-[#2DD881]"
+                          : "bg-[#FF5449]/15 text-[#FF5449]"
+                      }`}
+                    >
+                      {inv.status}
+                    </span>
+                    <span className="font-mono-num text-[11px] text-[#ADABAA]">
                       {formatDateTime(inv.issued_at)}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono-num font-bold">
-                      Total {formatINR(inv.total_paise)} · Paid {formatINR(inv.paid_paise)}
-                      {inv.credit_due_paise > 0 ? ` · Due ${formatINR(inv.credit_due_paise)}` : ""}
-                    </span>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="font-mono-num text-right">
+                      <span className="font-bold text-sm text-[#FFB70F]">
+                        {formatINR(inv.total_paise)}
+                      </span>
+                      <span className="text-[11px] text-[#ADABAA] ml-2">
+                        Paid {formatINR(inv.paid_paise)}
+                        {inv.credit_due_paise > 0 ? ` · Due ${formatINR(inv.credit_due_paise)}` : ""}
+                      </span>
+                    </div>
                     <a
                       href={`/api/pos/invoices/${inv.id}/pdf`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] text-[11px] font-semibold hover:bg-[var(--gs-surface-container)]"
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-[#313030] bg-[#121212] text-[11px] font-semibold text-white hover:border-[#FFB70F] hover:text-[#FFB70F] transition-colors"
                     >
                       <Download className="w-3 h-3" />
                       <span>PDF (QR)</span>
                     </a>
                   </div>
                 </div>
-                <div className="pl-2 border-l-2 border-[var(--gs-outline-variant)] space-y-0.5">
+                <div className="rounded-[10px] bg-[#121212] border border-[#313030]/70 px-3 py-2 space-y-1.5">
                   {inv.items.map((it, i) => (
-                    <div key={i} className="flex justify-between text-[11px] text-[var(--gs-on-surface-variant)]">
-                      <span>
-                        {it.name} ({it.sku}) × {it.quantity}
+                    <div key={i} className="flex justify-between gap-3 text-[11px]">
+                      <span className="text-[#E5E2E1]">
+                        {it.name}{" "}
+                        <span className="font-mono-num text-[#ADABAA]">({it.sku})</span> × {it.quantity}
                       </span>
-                      <span className="font-mono-num">{formatINR(it.line_total_paise)}</span>
+                      <span className="font-mono-num font-semibold text-white shrink-0">
+                        {formatINR(it.line_total_paise)}
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -412,59 +489,94 @@ export function StaffCustomerProfileView({
 
       {/* Payments, Returns & Loyalty Events */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
-        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4 space-y-2">
-          <h3 className="font-display font-bold text-sm">Payments Received</h3>
+        <div className="rounded-[16px] border border-[#313030] bg-[#121212] p-5 space-y-3">
+          <h3 className="font-display font-bold text-base text-white">Payments Received</h3>
           {data.payments.length === 0 ? (
-            <p className="text-[var(--gs-on-surface-variant)]">None</p>
+            <p className="text-[#ADABAA]">None</p>
           ) : (
-            data.payments.map((p) => (
-              <div key={p.id} className="flex justify-between gap-2 py-1 border-b border-[var(--gs-outline-variant)] last:border-none">
-                <span>
-                  {p.method} · <span className="font-mono-num">{formatDateTime(p.received_at)}</span>
-                </span>
-                <span className="font-mono-num font-semibold shrink-0">{formatINR(p.amount_paise)}</span>
-              </div>
-            ))
+            <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+              {data.payments.map((p) => (
+                <div
+                  key={p.id}
+                  className="rounded-[10px] border border-[#313030] bg-[#1C1B1B] px-3 py-2.5 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <span className="font-semibold text-white block">{p.method}</span>
+                    <span className="font-mono-num text-[11px] text-[#ADABAA] block truncate">
+                      {formatDateTime(p.received_at)}
+                    </span>
+                  </div>
+                  <span className="font-mono-num font-bold text-[#2DD881] shrink-0">
+                    {formatINR(p.amount_paise)}
+                  </span>
+                </div>
+              ))}
+            </div>
           )}
         </div>
 
-        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4 space-y-2">
-          <div className="flex items-center gap-1 font-display font-bold text-sm">
-            <RotateCcw className="w-3.5 h-3.5" />
+        <div className="rounded-[16px] border border-[#313030] bg-[#121212] p-5 space-y-3">
+          <div className="flex items-center gap-1.5 font-display font-bold text-base text-white">
+            <RotateCcw className="w-4 h-4 text-[#FFB70F]" />
             <span>Returns &amp; Refunds</span>
           </div>
           {data.returns.length === 0 ? (
-            <p className="text-[var(--gs-on-surface-variant)]">None</p>
+            <p className="text-[#ADABAA]">None</p>
           ) : (
-            data.returns.map((r) => (
-              <div key={r.id} className="flex justify-between gap-2 py-1 border-b border-[var(--gs-outline-variant)] last:border-none">
-                <span>
-                  {r.return_number} · {r.reason || "Return"} ·{" "}
-                  <span className="font-mono-num text-[var(--gs-on-surface-variant)]">{formatDateTime(r.created_at)}</span>
-                </span>
-                <span className="font-mono-num font-semibold shrink-0">{formatINR(r.total_refund_paise)}</span>
-              </div>
-            ))
+            <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+              {data.returns.map((r) => (
+                <div
+                  key={r.id}
+                  className="rounded-[10px] border border-[#313030] bg-[#1C1B1B] px-3 py-2.5 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <span className="font-mono-num font-semibold text-white block">
+                      {r.return_number}
+                    </span>
+                    <span className="text-[11px] text-[#ADABAA] block truncate">
+                      {r.reason || "Return"} · {formatDateTime(r.created_at)}
+                    </span>
+                  </div>
+                  <span className="font-mono-num font-bold text-[#FF5449] shrink-0">
+                    {formatINR(r.total_refund_paise)}
+                  </span>
+                </div>
+              ))}
+            </div>
           )}
         </div>
 
-        <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4 space-y-2">
-          <h3 className="font-display font-bold text-sm">Loyalty Spend Events</h3>
+        <div className="rounded-[16px] border border-[#313030] bg-[#121212] p-5 space-y-3">
+          <h3 className="font-display font-bold text-base text-white">Loyalty Spend Events</h3>
           {data.loyalty_events.length === 0 ? (
-            <p className="text-[var(--gs-on-surface-variant)]">None</p>
+            <p className="text-[#ADABAA]">None</p>
           ) : (
-            data.loyalty_events.slice(0, 12).map((ev) => (
-              <div key={ev.id} className="flex justify-between gap-2 py-1 border-b border-[var(--gs-outline-variant)] last:border-none">
-                <span>
-                  {ev.source_type} · <span className="font-mono-num">{formatDateTime(ev.created_at)}</span>
-                  {ev.note ? ` · ${ev.note}` : ""}
-                </span>
-                <span className="font-mono-num font-semibold shrink-0">
-                  {ev.amount_delta_paise >= 0 ? "+" : ""}
-                  {formatINR(ev.amount_delta_paise)}
-                </span>
-              </div>
-            ))
+            <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+              {data.loyalty_events.slice(0, 12).map((ev) => (
+                <div
+                  key={ev.id}
+                  className="rounded-[10px] border border-[#313030] bg-[#1C1B1B] px-3 py-2.5 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <span className="font-semibold text-white block truncate">
+                      {ev.source_type}
+                      {ev.note ? ` · ${ev.note}` : ""}
+                    </span>
+                    <span className="font-mono-num text-[11px] text-[#ADABAA] block">
+                      {formatDateTime(ev.created_at)}
+                    </span>
+                  </div>
+                  <span
+                    className={`font-mono-num font-bold shrink-0 ${
+                      ev.amount_delta_paise >= 0 ? "text-[#2DD881]" : "text-[#FF5449]"
+                    }`}
+                  >
+                    {ev.amount_delta_paise >= 0 ? "+" : ""}
+                    {formatINR(ev.amount_delta_paise)}
+                  </span>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       </div>

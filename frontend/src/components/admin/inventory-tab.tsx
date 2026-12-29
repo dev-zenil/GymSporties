@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, ArrowLeftRight, ChevronDown, ChevronUp, ClipboardList, Download, Edit3, FolderPlus, PackagePlus, Plus, ShieldCheck, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronUp, ClipboardList, Download, Edit3, FolderPlus, PackagePlus, Plus, Search, ShieldCheck, Trash2, Upload, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { formatDateShort, formatDateTime, formatINR } from "@/lib/format";
 import { useStaffAuth } from "@/lib/use-staff-auth";
@@ -119,19 +119,14 @@ export function InventoryTab() {
 
   const canManage = hasPerm("inventory.manage");
   const canImportExport = hasPerm("inventory.import_export");
-  const canTransfer = hasPerm("inventory.transfer");
-  const canAdjust = hasPerm("inventory.adjust");
 
-  // Bidirectional Transfer form (Store <-> Warehouse)
-  const [trDirection, setTrDirection] = useState<"WH_TO_STORE" | "STORE_TO_WH">("WH_TO_STORE");
-  const [trBatchId, setTrBatchId] = useState("");
-  const [trQty, setTrQty] = useState("1");
-  const [trReason, setTrReason] = useState("Store replenishment from warehouse");
-
-  // Audited Adjustment form
-  const [adjKey, setAdjKey] = useState("");
-  const [adjDelta, setAdjDelta] = useState("0");
-  const [adjReason, setAdjReason] = useState("");
+  // Inventory search & filter state
+  const [invSearch, setInvSearch] = useState("");
+  const [invSearchField, setInvSearchField] = useState<
+    "all" | "sku" | "name" | "brand" | "category" | "barcode" | "hsn" | "price" | "stock"
+  >("all");
+  const [invCategoryFilter, setInvCategoryFilter] = useState("ALL");
+  const [invStockFilter, setInvStockFilter] = useState<"ALL" | "IN_STOCK" | "LOW" | "OUT">("ALL");
 
   // Optimized New Product + Initial Stock Entry UI
   const [showNewProd, setShowNewProd] = useState(false);
@@ -187,10 +182,7 @@ export function InventoryTab() {
     if (supRes.suppliers.length > 0 && !npSupplierId) {
       setNpSupplierId(supRes.suppliers[0].id);
     }
-    if (ov.batches.length > 0 && !adjKey) {
-      setAdjKey(`${ov.batches[0].batch_id}|${ov.batches[0].location_id}`);
-    }
-  }, [adjKey, npLocId, npSupplierId, npCategoryId]);
+  }, [npLocId, npSupplierId, npCategoryId]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -198,78 +190,22 @@ export function InventoryTab() {
     });
   }, [load]);
 
-  const storeLoc = locations.find((l) => l.location_type === "STORE");
-  const whLoc = locations.find((l) => l.location_type === "WAREHOUSE");
-
-  const transferableBatches =
-    data?.batches.filter((b) =>
-      trDirection === "WH_TO_STORE" ? b.location_type === "WAREHOUSE" : b.location_type === "STORE"
-    ) || [];
-
-  const selectedTransferBatch =
-    transferableBatches.find((b) => b.batch_id === trBatchId) || transferableBatches[0];
-
-  const handleTransfer = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedTransferBatch || !storeLoc || !whLoc) return;
-    setMsg(null);
-    setErr(null);
-    const fromId = trDirection === "WH_TO_STORE" ? whLoc.id : storeLoc.id;
-    const toId = trDirection === "WH_TO_STORE" ? storeLoc.id : whLoc.id;
-    try {
-      await apiFetch("/api/inventory/transfers", {
-        method: "POST",
-        body: JSON.stringify({
-          variant_id: selectedTransferBatch.variant_id,
-          batch_id: selectedTransferBatch.batch_id,
-          from_location_id: fromId,
-          to_location_id: toId,
-          quantity: Number(trQty),
-          reason: trReason,
-        }),
-      });
-      setMsg(
-        `Transferred ${trQty} × ${selectedTransferBatch.sku} (${trDirection === "WH_TO_STORE" ? "Warehouse → Store" : "Store → Warehouse"}).`
-      );
-      await load();
-    } catch (e2: unknown) {
-      setErr(e2 instanceof Error ? e2.message : "Transfer failed");
-    }
-  };
-
-  const handleAdjust = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!data || !adjKey) return;
-    setMsg(null);
-    setErr(null);
-    const [batchId, locationId] = adjKey.split("|");
-    const batch = data.batches.find((b) => b.batch_id === batchId && b.location_id === locationId);
-    if (!batch) return;
-    try {
-      await apiFetch("/api/inventory/adjustments", {
-        method: "POST",
-        body: JSON.stringify({
-          variant_id: batch.variant_id,
-          batch_id: batch.batch_id,
-          location_id: batch.location_id,
-          quantity_delta: Number(adjDelta),
-          reason: adjReason,
-        }),
-      });
-      setMsg(`Audited adjustment recorded for ${batch.sku} (${Number(adjDelta) >= 0 ? "+" : ""}${adjDelta}).`);
-      setAdjReason("");
-      setAdjDelta("0");
-      await load();
-    } catch (e2: unknown) {
-      setErr(e2 instanceof Error ? e2.message : "Adjustment failed");
-    }
-  };
-
   const buildProductSlug = () =>
     `${npName}-${npVariant}`
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "");
+
+  const computeNextAutoSku = useCallback(() => {
+    let maxNum = 1000;
+    for (const v of data?.variants ?? []) {
+      const m = /^GS-(\d+)$/i.exec(v.sku.trim());
+      if (m) {
+        maxNum = Math.max(maxNum, Number(m[1]));
+      }
+    }
+    return `GS-${String(maxNum + 1).padStart(4, "0")}`;
+  }, [data]);
 
   const handleCreateCategory = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -287,6 +223,47 @@ export function InventoryTab() {
       await load();
     } catch (e2: unknown) {
       setErr(e2 instanceof Error ? e2.message : "Failed to create category");
+    }
+  };
+
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
+  const [editingCatName, setEditingCatName] = useState("");
+  const [deletingCatId, setDeletingCatId] = useState<string | null>(null);
+
+  const handleUpdateCategory = async (catId: string) => {
+    if (!editingCatName.trim()) return;
+    setMsg(null);
+    setErr(null);
+    try {
+      const updated = await apiFetch<{ id: string; name: string; slug: string }>(
+        `/api/inventory/categories/${catId}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ name: editingCatName.trim() }),
+        }
+      );
+      setEditingCatId(null);
+      setEditingCatName("");
+      setMsg(`Category renamed to "${updated.name}" (synced to Store & POS).`);
+      await load();
+    } catch (e2: unknown) {
+      setErr(e2 instanceof Error ? e2.message : "Failed to update category");
+    }
+  };
+
+  const handleDeleteCategory = async (catId: string, catName: string) => {
+    setMsg(null);
+    setErr(null);
+    try {
+      await apiFetch(`/api/inventory/categories/${catId}`, { method: "DELETE" });
+      setDeletingCatId(null);
+      if (npCategoryId === catId) {
+        setNpCategoryId("");
+      }
+      setMsg(`Category "${catName}" deleted.`);
+      await load();
+    } catch (e2: unknown) {
+      setErr(e2 instanceof Error ? e2.message : "Failed to delete category");
     }
   };
 
@@ -370,6 +347,71 @@ export function InventoryTab() {
     }
   };
 
+  const filteredVariants = (data?.variants ?? []).filter((v) => {
+    if (invCategoryFilter !== "ALL" && (v.category_id || "") !== invCategoryFilter) {
+      return false;
+    }
+    if (invStockFilter === "IN_STOCK" && v.store_qty <= 0) return false;
+    if (invStockFilter === "LOW" && (v.store_qty <= 0 || v.store_qty > v.low_stock_threshold)) return false;
+    if (invStockFilter === "OUT" && v.store_qty > 0) return false;
+
+    const q = invSearch.trim().toLowerCase();
+    if (!q) return true;
+
+    const priceValues = [
+      String(v.mrp_paise / 100),
+      String(v.regular_price_paise / 100),
+      String(v.member_price_paise / 100),
+    ].join(" ");
+
+    switch (invSearchField) {
+      case "sku":
+        return v.sku.toLowerCase().includes(q);
+      case "name":
+        return `${v.product_name} ${v.variant_name} ${v.slug} ${v.size_label || ""} ${v.flavour_label || ""} ${v.short_tagline || ""}`
+          .toLowerCase()
+          .includes(q);
+      case "brand":
+        return (v.brand_name || "").toLowerCase().includes(q);
+      case "category":
+        return (v.category_name || "").toLowerCase().includes(q);
+      case "barcode":
+        return (v.barcode || "").toLowerCase().includes(q);
+      case "hsn":
+        return (v.hsn_code || "").toLowerCase().includes(q);
+      case "price":
+        return priceValues.includes(q);
+      case "stock":
+        return String(v.store_qty).includes(q);
+      case "all":
+      default: {
+        const haystack = [
+          v.sku,
+          v.product_name,
+          v.variant_name,
+          v.slug,
+          v.brand_name,
+          v.category_name,
+          v.size_label,
+          v.flavour_label,
+          v.barcode,
+          v.hsn_code,
+          v.short_tagline,
+          v.description,
+          v.ingredients,
+          String(v.store_qty),
+          priceValues,
+          v.is_featured ? "best seller featured" : "",
+          v.is_active ? "active" : "inactive",
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return haystack.includes(q);
+      }
+    }
+  });
+
   const handleCsvImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -415,7 +457,15 @@ export function InventoryTab() {
           {canManage && (
             <button
               type="button"
-              onClick={() => setShowNewProd((v) => !v)}
+              onClick={() =>
+                setShowNewProd((v) => {
+                  const next = !v;
+                  if (next && !npSku.trim()) {
+                    setNpSku(computeNextAutoSku());
+                  }
+                  return next;
+                })
+              }
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] text-xs font-semibold"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -447,12 +497,91 @@ export function InventoryTab() {
             <span>Categories ({categories.length}):</span>
           </span>
           {categories.map((cat) => (
-            <span
+            <div
               key={cat.id}
-              className="px-2.5 py-0.5 rounded-full bg-[var(--gs-surface-low)] border border-[var(--gs-outline-variant)] font-semibold"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--gs-surface-low)] border border-[var(--gs-outline-variant)] font-semibold"
             >
-              {cat.name}
-            </span>
+              {editingCatId === cat.id ? (
+                <>
+                  <input
+                    type="text"
+                    value={editingCatName}
+                    onChange={(e) => setEditingCatName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void handleUpdateCategory(cat.id);
+                      } else if (e.key === "Escape") {
+                        setEditingCatId(null);
+                      }
+                    }}
+                    className="w-28 px-1.5 py-0.5 rounded bg-[var(--gs-surface-lowest)] border border-[var(--gs-primary)] text-xs focus:outline-none"
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    aria-label={`Save ${cat.name}`}
+                    onClick={() => void handleUpdateCategory(cat.id)}
+                    className="text-[var(--gs-success)] hover:opacity-80"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Cancel edit"
+                    onClick={() => setEditingCatId(null)}
+                    className="text-[var(--gs-on-surface-variant)] hover:text-white"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </>
+              ) : deletingCatId === cat.id ? (
+                <>
+                  <span className="text-[var(--gs-error)]">Delete {cat.name}?</span>
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteCategory(cat.id, cat.name)}
+                    className="px-1.5 py-0.5 rounded bg-[var(--gs-error)] text-white text-[10px] font-bold"
+                  >
+                    Yes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeletingCatId(null)}
+                    className="text-[var(--gs-on-surface-variant)] hover:text-white text-[10px]"
+                  >
+                    No
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span>{cat.name}</span>
+                  <button
+                    type="button"
+                    aria-label={`Edit ${cat.name}`}
+                    onClick={() => {
+                      setDeletingCatId(null);
+                      setEditingCatId(cat.id);
+                      setEditingCatName(cat.name);
+                    }}
+                    className="text-[var(--gs-on-surface-variant)] hover:text-[var(--gs-primary)] transition-colors"
+                  >
+                    <Edit3 className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${cat.name}`}
+                    onClick={() => {
+                      setEditingCatId(null);
+                      setDeletingCatId(cat.id);
+                    }}
+                    className="text-[var(--gs-on-surface-variant)] hover:text-[var(--gs-error)] transition-colors"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </>
+              )}
+            </div>
           ))}
         </div>
         <div className="flex items-center gap-2">
@@ -573,10 +702,17 @@ export function InventoryTab() {
                   <span>Tax-Inclusive Selling Price</span>
                 </label>
               )}
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                <input type="checkbox" checked={npFeatured} onChange={(e) => setNpFeatured(e.target.checked)} />
-                <span>Feature on Homepage</span>
-              </label>
+              <button
+                type="button"
+                onClick={() => setNpFeatured((f) => !f)}
+                className={`px-3 py-1 rounded-full text-[11px] font-bold border transition-colors ${
+                  npFeatured
+                    ? "bg-[#FFB70F] text-black border-[#FFB70F]"
+                    : "bg-[#1C1B1B] text-[#ADABAA] border-[#313030] hover:text-white"
+                }`}
+              >
+                {npFeatured ? "★ Best Seller on Storefront" : "☆ Mark as Best Seller"}
+              </button>
             </div>
           </div>
 
@@ -587,8 +723,23 @@ export function InventoryTab() {
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
               <label className="space-y-1">
-                <span className="font-semibold">SKU *</span>
-                <input required placeholder="GS-ISO-2KG" value={npSku} onChange={(e) => setNpSku(e.target.value)} className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num" />
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-semibold">SKU (Auto) *</span>
+                  <button
+                    type="button"
+                    onClick={() => setNpSku(computeNextAutoSku())}
+                    className="text-[10px] font-bold text-[var(--gs-primary)] hover:underline"
+                  >
+                    Auto
+                  </button>
+                </div>
+                <input
+                  required
+                  placeholder="GS-1001"
+                  value={npSku}
+                  onChange={(e) => setNpSku(e.target.value.toUpperCase())}
+                  className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num"
+                />
               </label>
               <label className="space-y-1">
                 <span className="font-semibold">Variant / Flavour *</span>
@@ -786,6 +937,73 @@ export function InventoryTab() {
         </div>
       )}
 
+      {/* Search & Filter Inventory Products by Every Field */}
+      <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-3 flex flex-wrap items-center gap-2 text-xs">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--gs-on-surface-variant)]" />
+          <input
+            type="text"
+            value={invSearch}
+            onChange={(e) => setInvSearch(e.target.value)}
+            placeholder="Search by SKU, product, brand, category, barcode, HSN, flavour, price, stock..."
+            className="w-full pl-8 pr-7 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-xs focus:outline-none focus:border-[var(--gs-primary)]"
+          />
+          {invSearch && (
+            <button
+              type="button"
+              aria-label="Clear inventory search"
+              onClick={() => setInvSearch("")}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--gs-on-surface-variant)] hover:text-white"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+        <select
+          aria-label="Search field"
+          value={invSearchField}
+          onChange={(e) => setInvSearchField(e.target.value as typeof invSearchField)}
+          className="px-2.5 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-xs"
+        >
+          <option value="all">Field: All Fields</option>
+          <option value="sku">Field: SKU</option>
+          <option value="name">Field: Product / Variant / Flavour</option>
+          <option value="brand">Field: Brand</option>
+          <option value="category">Field: Category</option>
+          <option value="barcode">Field: Barcode</option>
+          <option value="hsn">Field: HSN Code</option>
+          <option value="price">Field: Price (MRP / Reg / Mem)</option>
+          <option value="stock">Field: Store Stock Qty</option>
+        </select>
+        <select
+          aria-label="Filter by category"
+          value={invCategoryFilter}
+          onChange={(e) => setInvCategoryFilter(e.target.value)}
+          className="px-2.5 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-xs"
+        >
+          <option value="ALL">All Categories</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Filter by stock status"
+          value={invStockFilter}
+          onChange={(e) => setInvStockFilter(e.target.value as typeof invStockFilter)}
+          className="px-2.5 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-xs"
+        >
+          <option value="ALL">All Stock</option>
+          <option value="IN_STOCK">In Stock (&gt; 0)</option>
+          <option value="LOW">Low Stock</option>
+          <option value="OUT">Out of Stock (0)</option>
+        </select>
+        <span className="font-mono-num text-[11px] text-[var(--gs-on-surface-variant)] ml-auto">
+          {filteredVariants.length} / {data?.variants.length ?? 0}
+        </span>
+      </div>
+
       {/* Variants Stock Table (Scrollable) */}
       <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] max-h-96 overflow-y-auto overflow-x-auto">
         <table className="w-full min-w-[700px] text-left text-xs">
@@ -795,9 +1013,9 @@ export function InventoryTab() {
                 <th className="p-3 w-8">
                   <input
                     type="checkbox"
-                    checked={Boolean(data && data.variants.length > 0 && selectedIds.length === data.variants.length)}
+                    checked={Boolean(filteredVariants.length > 0 && filteredVariants.every((v) => selectedIds.includes(v.variant_id)))}
                     onChange={(e) =>
-                      setSelectedIds(e.target.checked && data ? data.variants.map((v) => v.variant_id) : [])
+                      setSelectedIds(e.target.checked ? filteredVariants.map((v) => v.variant_id) : [])
                     }
                   />
                 </th>
@@ -805,14 +1023,13 @@ export function InventoryTab() {
               <th className="p-3 font-semibold">SKU</th>
               <th className="p-3 font-semibold">Product / Variant</th>
               <th className="p-3 font-semibold text-right">Store Stock</th>
-              <th className="p-3 font-semibold text-right">Warehouse Stock</th>
               <th className="p-3 font-semibold text-right">Regular</th>
               <th className="p-3 font-semibold text-right">Member</th>
               {canManage && <th className="p-3 font-semibold text-right">Edit</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--gs-outline-variant)]">
-            {data?.variants.map((v) => (
+            {filteredVariants.map((v) => (
               <tr key={v.variant_id} className={!v.is_active ? "opacity-60" : ""}>
                 {canManage && (
                   <td className="p-3">
@@ -837,7 +1054,6 @@ export function InventoryTab() {
                   )}
                 </td>
                 <td className="p-3 text-right font-mono-num font-bold">{v.store_qty}</td>
-                <td className="p-3 text-right font-mono-num">{v.warehouse_qty}</td>
                 <td className="p-3 text-right font-mono-num">{formatINR(v.regular_price_paise)}</td>
                 <td className="p-3 text-right font-mono-num text-[var(--gs-secondary)] font-semibold">
                   {formatINR(v.member_price_paise)}
@@ -1017,10 +1233,17 @@ export function InventoryTab() {
                 <input type="checkbox" checked={editingItem.is_tax_inclusive} onChange={(e) => setEditingItem({ ...editingItem, is_tax_inclusive: e.target.checked })} />
                 <span>Tax Inclusive</span>
               </label>
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                <input type="checkbox" checked={editingItem.is_featured} onChange={(e) => setEditingItem({ ...editingItem, is_featured: e.target.checked })} />
-                <span>Featured</span>
-              </label>
+              <button
+                type="button"
+                onClick={() => setEditingItem({ ...editingItem, is_featured: !editingItem.is_featured })}
+                className={`px-3 py-1 rounded-full text-[11px] font-bold border transition-colors ${
+                  editingItem.is_featured
+                    ? "bg-[#FFB70F] text-black border-[#FFB70F]"
+                    : "bg-[#1C1B1B] text-[#ADABAA] border-[#313030] hover:text-white"
+                }`}
+              >
+                {editingItem.is_featured ? "★ Best Seller on Storefront" : "☆ Mark as Best Seller"}
+              </button>
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setEditingItem(null)} className="px-4 py-2 rounded border border-[var(--gs-outline-variant)] font-semibold">Cancel</button>
@@ -1085,130 +1308,6 @@ export function InventoryTab() {
           </form>
         </div>
       )}
-
-      {/* Bidirectional Transfer & Audited Adjustment Panels */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <form
-          onSubmit={handleTransfer}
-          className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4 space-y-3 text-xs"
-        >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 font-display font-bold text-sm">
-              <ArrowLeftRight className="w-4 h-4 text-[var(--gs-primary)]" />
-              <span>Transfer Stock (Store ↔ Warehouse)</span>
-            </div>
-            <div className="flex gap-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setTrDirection("WH_TO_STORE");
-                  setTrBatchId("");
-                }}
-                className={`px-2 py-1 rounded text-[11px] font-semibold border ${
-                  trDirection === "WH_TO_STORE"
-                    ? "bg-[var(--gs-primary)] text-[var(--gs-on-primary)] border-[var(--gs-primary)]"
-                    : "border-[var(--gs-outline-variant)]"
-                }`}
-              >
-                Warehouse → Store
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTrDirection("STORE_TO_WH");
-                  setTrBatchId("");
-                }}
-                className={`px-2 py-1 rounded text-[11px] font-semibold border ${
-                  trDirection === "STORE_TO_WH"
-                    ? "bg-[var(--gs-primary)] text-[var(--gs-on-primary)] border-[var(--gs-primary)]"
-                    : "border-[var(--gs-outline-variant)]"
-                }`}
-              >
-                Store → Warehouse
-              </button>
-            </div>
-          </div>
-
-          <select
-            value={selectedTransferBatch?.batch_id || ""}
-            onChange={(e) => setTrBatchId(e.target.value)}
-            className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]"
-          >
-            {transferableBatches.map((b) => (
-              <option key={`${b.batch_id}-${b.location_id}`} value={b.batch_id}>
-                {b.sku} · {b.product_name} · Batch {b.batch_number} ({b.quantity} avail) · Exp {formatDateShort(b.expiry_date)}
-              </option>
-            ))}
-          </select>
-          <div className="grid grid-cols-3 gap-2">
-            <input
-              type="number"
-              min="1"
-              max={selectedTransferBatch?.quantity || 9999}
-              value={trQty}
-              onChange={(e) => setTrQty(e.target.value)}
-              className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num"
-            />
-            <input
-              type="text"
-              value={trReason}
-              onChange={(e) => setTrReason(e.target.value)}
-              placeholder="Transfer note"
-              className="col-span-2 px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={!selectedTransferBatch || !canTransfer}
-            className="px-4 py-2 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] font-semibold disabled:opacity-50"
-          >
-            Execute Stock Transfer
-          </button>
-        </form>
-
-        <form
-          onSubmit={handleAdjust}
-          className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-4 space-y-3 text-xs"
-        >
-          <h3 className="font-display font-bold text-sm">Audited Stock Adjustment</h3>
-          <select
-            value={adjKey}
-            onChange={(e) => setAdjKey(e.target.value)}
-            className="w-full px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]"
-          >
-            {data?.batches.map((b) => (
-              <option key={`${b.batch_id}-${b.location_id}`} value={`${b.batch_id}|${b.location_id}`}>
-                [{b.location_type}] {b.sku} · {b.product_name} · Batch {b.batch_number} (Qty: {b.quantity})
-              </option>
-            ))}
-          </select>
-          <div className="grid grid-cols-3 gap-2">
-            <input
-              type="number"
-              value={adjDelta}
-              onChange={(e) => setAdjDelta(e.target.value)}
-              placeholder="+/- Qty"
-              className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num"
-            />
-            <input
-              type="text"
-              required
-              minLength={3}
-              value={adjReason}
-              onChange={(e) => setAdjReason(e.target.value)}
-              placeholder="Required audit reason (e.g. Damaged tub)"
-              className="col-span-2 px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={!canAdjust}
-            className="px-4 py-2 rounded-[6px] border border-[var(--gs-primary)] text-[var(--gs-primary)] font-semibold disabled:opacity-50"
-          >
-            Record Audited Adjustment
-          </button>
-        </form>
-      </div>
 
       {/* Recent Stock Movements Audit Log (Scrollable) */}
       {data && data.movements && data.movements.length > 0 && (

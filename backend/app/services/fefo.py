@@ -77,7 +77,7 @@ def allocate_fefo_store_stock(
     if total_available < required_qty:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"Insufficient sellable store stock (requested {required_qty}, available {total_available}). Transfer from warehouse first if stocked there.",
+            detail=f"Insufficient sellable store stock (requested {required_qty}, available {total_available}).",
         )
 
     remaining = required_qty

@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   Award,
   CheckCircle2,
-  MapPin,
-  Phone,
+  ChevronLeft,
+  ChevronRight,
   Search,
   ShieldCheck,
   Store,
@@ -51,9 +51,11 @@ interface PublicStoreInfo {
 
 export default function HomePage() {
   const { profile } = useCustomerAuth();
+  const bestSellersRef = useRef<HTMLDivElement>(null);
   const [categories, setCategories] = useState<Array<{ id: string; name: string; slug: string }>>([]);
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [filterQuery, setFilterQuery] = useState("");
+  const [sortBy, setSortBy] = useState<"default" | "price_asc" | "price_desc" | "discount_desc" | "name_asc">("default");
   const [featured, setFeatured] = useState<StorefrontProduct[]>([]);
   const [isActiveMember, setIsActiveMember] = useState(false);
   const [plans, setPlans] = useState<
@@ -131,7 +133,7 @@ export default function HomePage() {
 
   const filteredProducts = useMemo(() => {
     const q = filterQuery.trim().toLowerCase();
-    return (featured || []).filter((p) => {
+    const list = (featured || []).filter((p) => {
       const catOk = selectedCategory === "all" || p.category?.slug === selectedCategory;
       const qOk =
         !q ||
@@ -140,7 +142,27 @@ export default function HomePage() {
         p.variants.some((v) => v.name.toLowerCase().includes(q) || v.sku.toLowerCase().includes(q));
       return catOk && qOk;
     });
-  }, [featured, selectedCategory, filterQuery]);
+
+    if (sortBy === "default") return list;
+    const getPrice = (p: StorefrontProduct) => {
+      const v = p.variants[0];
+      if (!v) return 0;
+      return isActiveMember ? v.member_price_paise : (v.regular_price_paise ?? v.display_price_paise);
+    };
+    const getDiscount = (p: StorefrontProduct) => {
+      const v = p.variants[0];
+      if (!v || !v.mrp_paise) return 0;
+      const price = getPrice(p);
+      return v.mrp_paise > price ? ((v.mrp_paise - price) / v.mrp_paise) * 100 : 0;
+    };
+
+    return [...list].sort((a, b) => {
+      if (sortBy === "price_asc") return getPrice(a) - getPrice(b);
+      if (sortBy === "price_desc") return getPrice(b) - getPrice(a);
+      if (sortBy === "discount_desc") return getDiscount(b) - getDiscount(a);
+      return a.name.localeCompare(b.name);
+    });
+  }, [featured, selectedCategory, filterQuery, sortBy, isActiveMember]);
 
   const handleWishlistChange = (variantId: string, added: boolean) => {
     setWishlistedIds((prev) => {
@@ -218,8 +240,8 @@ export default function HomePage() {
 
             {/* Circular Progress Ring */}
             <div className="flex items-center justify-center shrink-0 lg:pr-4">
-              <div className="relative h-48 w-48 sm:h-56 sm:w-56 flex items-center justify-center">
-                <svg className="h-48 w-48 sm:h-56 sm:w-56 -rotate-90" viewBox="0 0 200 200">
+              <div className="relative h-52 w-52 sm:h-56 sm:w-56 flex items-center justify-center">
+                <svg className="h-52 w-52 sm:h-56 sm:w-56 -rotate-90" viewBox="0 0 200 200">
                   <circle
                     cx="100"
                     cy="100"
@@ -241,15 +263,18 @@ export default function HomePage() {
                     className="transition-all duration-700 ease-out"
                   />
                 </svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-7">
-                  <span className="font-mono-num text-sm sm:text-[15px] font-bold text-white leading-tight">
-                    {formatINR(currentSpend)} / {formatINR(targetThreshold)}
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
+                  <span className="font-mono-num text-xl sm:text-2xl font-bold text-white leading-tight">
+                    {formatINR(currentSpend)}
                   </span>
-                  <span className="font-mono-num text-xs font-semibold text-[#FFB70F] mt-1">
+                  <span className="font-mono-num text-[11px] sm:text-xs font-medium text-[#ADABAA] leading-tight mt-1">
+                    / {formatINR(targetThreshold)}
+                  </span>
+                  <span className="font-mono-num text-xs font-semibold text-[#FFB70F] leading-tight mt-2.5">
                     {pct}% Completed
                   </span>
                   {profile && progress.nextMilestone && progress.milestoneNumber && (
-                    <span className="text-[10px] text-[#ADABAA] mt-0.5">
+                    <span className="text-[10px] text-[#ADABAA] leading-tight mt-1">
                       Milestone {progress.milestoneNumber}
                       {progress.totalMilestones > 0 ? ` of ${progress.totalMilestones}` : ""}
                     </span>
@@ -290,15 +315,38 @@ export default function HomePage() {
             ))}
           </div>
 
-          <div className="relative w-full lg:w-64 shrink-0">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#ADABAA]" />
-            <input
-              type="text"
-              value={filterQuery}
-              onChange={(e) => setFilterQuery(e.target.value)}
-              placeholder="Filter best sellers..."
-              className="w-full h-9 pl-10 pr-4 rounded-full border border-[#313030] bg-[#121212] text-xs text-white placeholder:text-[#ADABAA] focus:outline-none focus:border-[#FFB70F]"
-            />
+          <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
+            <div className="relative flex-1 lg:w-56">
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#ADABAA]" />
+              <input
+                type="text"
+                value={filterQuery}
+                onChange={(e) => setFilterQuery(e.target.value)}
+                placeholder="Filter best sellers..."
+                className="w-full h-9 pl-10 pr-4 rounded-full border border-[#313030] bg-[#121212] text-xs text-white placeholder:text-[#ADABAA] focus:outline-none focus:border-[#FFB70F]"
+              />
+            </div>
+            <select
+              aria-label="Sort best sellers"
+              value={sortBy}
+              onChange={(e) =>
+                setSortBy(
+                  e.target.value as
+                    | "default"
+                    | "price_asc"
+                    | "price_desc"
+                    | "discount_desc"
+                    | "name_asc"
+                )
+              }
+              className="h-9 px-3 rounded-full border border-[#313030] bg-[#121212] text-xs font-semibold text-white focus:outline-none focus:border-[#FFB70F] cursor-pointer shrink-0"
+            >
+              <option value="default">Sort: Featured</option>
+              <option value="price_asc">Price: Low–High</option>
+              <option value="price_desc">Price: High–Low</option>
+              <option value="discount_desc">Top Discount</option>
+              <option value="name_asc">Name: A–Z</option>
+            </select>
           </div>
         </section>
 
@@ -308,13 +356,15 @@ export default function HomePage() {
             <h2 className="font-display text-2xl sm:text-3xl font-bold text-white">
               Best Sellers
             </h2>
-            <Link
-              href="/shop"
-              className="inline-flex items-center gap-2 h-9 px-4 rounded-full border border-[#313030] bg-[#121212] text-xs font-semibold text-[#FFB70F] hover:border-[#FFB70F] transition-colors"
-            >
-              <Store className="w-3.5 h-3.5" />
-              <span>Open Full Store</span>
-            </Link>
+            <div className="hidden sm:flex items-center gap-2">
+              <Link
+                href="/shop"
+                className="inline-flex items-center gap-2 h-9 px-4 rounded-full border border-[#313030] bg-[#121212] text-xs font-semibold text-[#FFB70F] hover:border-[#FFB70F] transition-colors"
+              >
+                <Store className="w-3.5 h-3.5" />
+                <span>Open Full Store</span>
+              </Link>
+            </div>
           </div>
 
           {filteredProducts.length === 0 ? (
@@ -322,17 +372,44 @@ export default function HomePage() {
               No matching supplements found.
             </div>
           ) : (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-6">
-              {filteredProducts.slice(0, 8).map((prod) => (
-                <StorefrontProductCard
-                  key={prod.id}
-                  product={prod}
-                  isActiveMember={isActiveMember}
-                  isAuthenticated={Boolean(profile)}
-                  wishlistedIds={wishlistedIds}
-                  onWishlistChange={handleWishlistChange}
-                />
-              ))}
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="Scroll Best Sellers left"
+                onClick={() => bestSellersRef.current?.scrollBy({ left: -320, behavior: "smooth" })}
+                className="hidden sm:inline-flex items-center justify-center absolute -left-4 xl:-left-5 top-[38%] -translate-y-1/2 z-10 h-10 w-10 rounded-full border border-[#313030] bg-[#1C1B1B]/95 backdrop-blur-md text-white shadow-[0_8px_24px_rgba(0,0,0,0.65)] hover:bg-[#FFB70F] hover:text-black hover:border-[#FFB70F] transition-all duration-150"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+
+              <div
+                ref={bestSellersRef}
+                className="flex gap-3 sm:gap-5 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-2"
+              >
+                {filteredProducts.map((prod) => (
+                  <div
+                    key={prod.id}
+                    className="w-[47%] min-w-[165px] sm:w-[250px] lg:w-[285px] shrink-0 snap-start"
+                  >
+                    <StorefrontProductCard
+                      product={prod}
+                      isActiveMember={isActiveMember}
+                      isAuthenticated={Boolean(profile)}
+                      wishlistedIds={wishlistedIds}
+                      onWishlistChange={handleWishlistChange}
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                aria-label="Scroll Best Sellers right"
+                onClick={() => bestSellersRef.current?.scrollBy({ left: 320, behavior: "smooth" })}
+                className="hidden sm:inline-flex items-center justify-center absolute -right-4 xl:-right-5 top-[38%] -translate-y-1/2 z-10 h-10 w-10 rounded-full border border-[#313030] bg-[#1C1B1B]/95 backdrop-blur-md text-white shadow-[0_8px_24px_rgba(0,0,0,0.65)] hover:bg-[#FFB70F] hover:text-black hover:border-[#FFB70F] transition-all duration-150"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
             </div>
           )}
 

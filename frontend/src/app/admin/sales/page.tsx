@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { Download, FileSpreadsheet, Upload } from "lucide-react";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { apiFetch } from "@/lib/api";
 import { formatDateTime, formatINR } from "@/lib/format";
@@ -34,9 +34,12 @@ export default function AdminSalesPage() {
   const [paymentStatus, setPaymentStatus] = useState("ALL");
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const importInputRef = useRef<HTMLInputElement>(null);
 
   const buildFilterQuery = useCallback(() => {
     const params = new URLSearchParams();
+    params.set("limit", "500");
     if (startDate) params.set("start_date", startDate);
     if (endDate) params.set("end_date", endDate);
     if (statusFilter !== "ALL") params.set("status", statusFilter);
@@ -80,6 +83,63 @@ export default function AdminSalesPage() {
     });
   }, [load]);
 
+  const handleDownloadTemplate = async () => {
+    setErr(null);
+    try {
+      const res = await fetch("/api/admin/sales/import-template", { credentials: "include" });
+      if (!res.ok) throw new Error(`Template download failed (${res.status})`);
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objUrl;
+      a.download = "sales-import-template.xlsx";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(objUrl);
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : "Could not download template");
+    }
+  };
+
+  const handleImportSalesExcel = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setMsg(null);
+    setErr(null);
+    setImporting(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/admin/sales/import", {
+        method: "POST",
+        credentials: "include",
+        body: formData,
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(payload?.detail || `Import failed (${res.status})`);
+      }
+      const notes: string[] = [
+        `Imported ${payload.invoices_created} invoice(s) (${payload.items_imported} item(s))`,
+        `Matched ${payload.customers_matched} existing & created ${payload.customers_created} new customer(s)`,
+      ];
+      if (Array.isArray(payload.skipped) && payload.skipped.length > 0) {
+        notes.push(`Skipped ${payload.skipped.length}`);
+      }
+      if (Array.isArray(payload.errors) && payload.errors.length > 0) {
+        notes.push(`Row warnings: ${payload.errors.slice(0, 3).join("; ")}`);
+      }
+      setMsg(notes.join(" · "));
+      await load();
+    } catch (e2: unknown) {
+      setErr(e2 instanceof Error ? e2.message : "Could not import sales Excel");
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const handleVoidInvoice = async (invoiceId: string) => {
     const reason = window.prompt("Enter reason for voiding this invoice:");
     if (!reason || reason.trim().length < 3) return;
@@ -98,21 +158,51 @@ export default function AdminSalesPage() {
           <div>
             <h2 className="font-display text-lg font-bold">Sales & Membership Invoices</h2>
           </div>
-          {hasPerm("reports.export") && (
-            <div className="flex flex-wrap gap-1.5">
-              {(["csv", "xlsx", "pdf"] as const).map((fmt) => (
+          <div className="flex flex-wrap gap-1.5">
+            {(hasPerm("pos.sale.create") || hasPerm("reports.export")) && (
+              <>
                 <button
-                  key={fmt}
                   type="button"
-                  onClick={() => void handleExportSales(fmt)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] text-xs font-semibold uppercase hover:bg-[var(--gs-surface-low)]"
+                  onClick={() => void handleDownloadTemplate()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] text-xs font-semibold hover:bg-[var(--gs-surface-low)]"
                 >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Sales {fmt}</span>
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-[var(--gs-primary)]" />
+                  <span>Sales Template</span>
                 </button>
-              ))}
-            </div>
-          )}
+                <input
+                  ref={importInputRef}
+                  type="file"
+                  accept=".xlsx,.xlsm"
+                  onChange={handleImportSalesExcel}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  disabled={importing}
+                  onClick={() => importInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] text-xs font-semibold hover:bg-[var(--gs-primary-hover)] disabled:opacity-60"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{importing ? "Importing..." : "Import Sales Excel"}</span>
+                </button>
+              </>
+            )}
+            {hasPerm("reports.export") && (
+              <>
+                {(["csv", "xlsx", "pdf"] as const).map((fmt) => (
+                  <button
+                    key={fmt}
+                    type="button"
+                    onClick={() => void handleExportSales(fmt)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] text-xs font-semibold uppercase hover:bg-[var(--gs-surface-low)]"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Sales {fmt}</span>
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
         </div>
 
         {/* Sales Filters */}

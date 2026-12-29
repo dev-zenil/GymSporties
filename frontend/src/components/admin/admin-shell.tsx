@@ -92,12 +92,15 @@ export function AdminShell({
             <div className="space-y-6">
               <div className="flex items-center justify-between px-1">
                 <Link href="/admin" className="flex items-center gap-2.5" onClick={() => setMobileMenuOpen(false)}>
-                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] font-display text-xs font-bold">
-                    GS
-                  </span>
-                  <div>
-                    <p className="font-display font-bold text-sm leading-tight">Gym Sporties</p>
-                    <p className="text-[11px] text-[var(--gs-on-surface-variant)]">Admin Operations</p>
+                  <div className="min-w-0">
+                    <img
+                      src="/gs-wordmark.png"
+                      alt="GymSporties"
+                      className="h-5 w-auto object-contain block"
+                    />
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#FFB70F] mt-0.5">
+                      Admin Operations
+                    </p>
                   </div>
                 </Link>
                 <button
@@ -170,16 +173,23 @@ export function AdminShell({
           <div className={`flex items-center ${sidebarCollapsed ? "flex-col gap-2" : "justify-between px-1"}`}>
             <Link
               href="/admin"
-              title="Gym Sporties Admin"
-              className="flex items-center gap-2.5 min-w-0"
+              title="GymSporties Admin"
+              className="flex items-center gap-2 min-w-0"
             >
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] font-display text-xs font-bold">
-                GS
-              </span>
-              {!sidebarCollapsed && (
+              {sidebarCollapsed ? (
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FFB70F] text-black font-display text-xs font-bold">
+                  GS
+                </span>
+              ) : (
                 <div className="min-w-0">
-                  <p className="font-display font-bold text-sm leading-tight truncate">Gym Sporties</p>
-                  <p className="text-[11px] text-[var(--gs-on-surface-variant)] truncate">Admin Operations</p>
+                  <img
+                    src="/gs-wordmark.png"
+                    alt="GymSporties"
+                    className="h-5 w-auto object-contain block"
+                  />
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#FFB70F] mt-0.5 truncate">
+                    Admin Operations
+                  </p>
                 </div>
               )}
             </Link>

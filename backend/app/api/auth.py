@@ -177,7 +177,7 @@ def direct_customer_login(
         action="CUSTOMER_DIRECT_LOGIN",
         entity_type="customer",
         entity_id=str(customer.id),
-        after_data={"mobile": customer.mobile, "full_name": customer.full_name},
+        meta={"mobile": customer.mobile, "full_name": customer.full_name},
     )
     db.commit()
 

@@ -25,6 +25,7 @@ export interface StorefrontProduct {
   name: string;
   slug: string;
   short_tagline?: string;
+  is_featured?: boolean;
   brand?: { name: string; slug: string };
   category?: { name: string; slug: string };
   image?: { url: string; alt_text?: string };

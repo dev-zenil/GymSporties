@@ -21,7 +21,7 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.permissions import OWNER_ONLY_PERMISSIONS, STAFF_PERMISSIONS
 from app.core.security import hash_password
-from app.models.catalogue import ProductVariant
+from app.models.catalogue import Product, ProductVariant
 from app.models.core import AuditEvent, Permission, Role, RolePermission, StockLocation, Store, User, UserRole
 from app.models.customer import Customer, CustomerAddress, CustomerConsent
 from app.models.inventory import InventoryBalance, InventoryBatch, SupplierInvoice
@@ -1473,6 +1473,14 @@ def update_store_settings(
         raise HTTPException(status_code=404, detail="Store not found")
     for field, value in payload.model_dump().items():
         setattr(store, field, value)
+    store_loc = db.scalar(
+        select(StockLocation).where(
+            StockLocation.store_id == store.id,
+            StockLocation.location_type == "STORE",
+        )
+    )
+    if store_loc and store.name:
+        store_loc.name = f"{store.name} Floor"
     record_audit(
         db,
         store_id=store.id,
@@ -2036,3 +2044,501 @@ def export_customers_report(
         media_type="application/pdf",
         headers={"Content-Disposition": "attachment; filename=customers-report.pdf"},
     )
+
+
+@router.get("/sales/import-template")
+def download_sales_import_template(
+    principal: StaffPrincipal = Depends(require_any_permission("pos.sale.create", "reports.export", "reports.view")),
+):
+    from openpyxl.styles import Font, PatternFill
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Sales Import"
+
+    headers = [
+        "mobile",
+        "customer_name",
+        "sale_date",
+        "invoice_number",
+        "sku",
+        "item_name",
+        "quantity",
+        "unit_price_inr",
+        "discount_inr",
+        "total_inr",
+        "paid_inr",
+        "payment_method",
+        "notes",
+    ]
+    ws.append(headers)
+
+    header_fill = PatternFill(start_color="1C1B1B", end_color="1C1B1B", fill_type="solid")
+    header_font = Font(color="FFB70F", bold=True)
+    for col_idx in range(1, len(headers) + 1):
+        cell = ws.cell(row=1, column=col_idx)
+        cell.fill = header_fill
+        cell.font = header_font
+
+    sample_rows = [
+        ["9876543210", "Arjun Mehta", "2026-12-28", "EXT-2026-001", "GS-WHEY-1KG", "Whey Concentrate 1 kg", 1, 2499, 0, 2499, 2499, "UPI", "Counter sale"],
+        ["9988776655", "New Walk-In Customer", "2026-12-28", "", "", "Creatine Monohydrate 250g", 2, 850, 100, 1600, 1600, "CASH", "Auto invoice & customer"],
+    ]
+    for r_idx, row_vals in enumerate(sample_rows, start=2):
+        ws.append(row_vals)
+        ws.cell(row=r_idx, column=1).number_format = "@"
+
+    widths = [16, 22, 14, 18, 16, 28, 10, 15, 13, 13, 13, 16, 24]
+    for idx, w in enumerate(widths, start=1):
+        ws.column_dimensions[openpyxl.utils.get_column_letter(idx)].width = w
+
+    ws_info = wb.create_sheet("Instructions")
+    instructions = [
+        ["Field", "Rule / Description"],
+        ["mobile", "REQUIRED (Priority 1 match). 10-digit or +91 number. Existing customers are matched by mobile; new customers are auto-created."],
+        ["customer_name", "Optional. Used when creating a new customer (or fills blank name on existing customer)."],
+        ["sale_date", "Optional (YYYY-MM-DD). Defaults to today's store date."],
+        ["invoice_number", "Optional. Leave blank to auto-generate GS-YYYY-XXXX. Rows sharing the same invoice_number + mobile merge into one invoice."],
+        ["sku", "Optional. If it matches an existing product SKU, the item is linked to that variant."],
+        ["item_name", "Required if sku is blank. Name of the product/service sold."],
+        ["quantity", "Optional integer (default 1)."],
+        ["unit_price_inr", "Optional if total_inr is provided. Unit price in INR."],
+        ["discount_inr", "Optional discount in INR (default 0)."],
+        ["total_inr", "Required if unit_price_inr is blank. Line total in INR."],
+        ["paid_inr", "Optional (defaults to total_inr). If less than total_inr, remaining amount is recorded as credit due."],
+        ["payment_method", "Optional: CASH, UPI, or CARD (default CASH)."],
+        ["notes", "Optional reference/note."],
+    ]
+    for row_vals in instructions:
+        ws_info.append(row_vals)
+    ws_info.column_dimensions["A"].width = 20
+    ws_info.column_dimensions["B"].width = 95
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=sales-import-template.xlsx"},
+    )
+
+
+def _clean_excel_mobile(raw_val: object) -> str:
+    if raw_val is None:
+        return ""
+    if isinstance(raw_val, float):
+        if raw_val.is_integer():
+            return str(int(raw_val))
+    s = str(raw_val).strip()
+    if s.endswith(".0") and s[:-2].replace("+", "").isdigit():
+        s = s[:-2]
+    return s
+
+
+def _parse_excel_date(raw_val: object, tz: ZoneInfo) -> datetime:
+    if isinstance(raw_val, datetime):
+        if raw_val.tzinfo is None:
+            return raw_val.replace(tzinfo=tz).astimezone(UTC)
+        return raw_val.astimezone(UTC)
+    if isinstance(raw_val, date):
+        return datetime(raw_val.year, raw_val.month, raw_val.day, 12, 0, tzinfo=tz).astimezone(UTC)
+    if raw_val is not None:
+        s = str(raw_val).strip()
+        for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%Y/%m/%d"):
+            try:
+                d = datetime.strptime(s[:10], fmt).date()
+                return datetime(d.year, d.month, d.day, 12, 0, tzinfo=tz).astimezone(UTC)
+            except ValueError:
+                continue
+    return datetime.now(UTC)
+
+
+@router.post("/sales/import")
+async def import_sales_excel(
+    file: UploadFile = File(...),
+    principal: StaffPrincipal = Depends(require_any_permission("pos.sale.create", "reports.export")),
+    db: Session = Depends(get_db),
+):
+    from app.api.auth import _normalize_mobile
+    from app.services.billing import _generate_invoice_number
+
+    raw_bytes = await file.read()
+    try:
+        wb = openpyxl.load_workbook(io.BytesIO(raw_bytes), data_only=True)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid Excel file: {exc}") from exc
+
+    ws = wb.active
+    rows_iter = ws.iter_rows(values_only=True)
+    try:
+        raw_headers = next(rows_iter)
+    except StopIteration:
+        raise HTTPException(status_code=400, detail="Excel sheet is empty")
+
+    header_aliases = {
+        "mobile": "mobile",
+        "phone": "mobile",
+        "phone_number": "mobile",
+        "contact": "mobile",
+        "contact_number": "mobile",
+        "mob": "mobile",
+        "mobile_no": "mobile",
+        "customer_mobile": "mobile",
+        "mobile_number": "mobile",
+        "customer_name": "customer_name",
+        "customer": "customer_name",
+        "name": "customer_name",
+        "sale_date": "sale_date",
+        "date": "sale_date",
+        "invoice_number": "invoice_number",
+        "invoice_no": "invoice_number",
+        "invoice_id": "invoice_number",
+        "inv_no": "invoice_number",
+        "bill_no": "invoice_number",
+        "bill_number": "invoice_number",
+        "sku": "sku",
+        "item_name": "item_name",
+        "product_name": "item_name",
+        "product": "item_name",
+        "item": "item_name",
+        "description": "item_name",
+        "particulars": "item_name",
+        "quantity": "quantity",
+        "qty": "quantity",
+        "unit_price_inr": "unit_price_inr",
+        "unit_price": "unit_price_inr",
+        "selling_price": "unit_price_inr",
+        "price": "unit_price_inr",
+        "rate": "unit_price_inr",
+        "discount_inr": "discount_inr",
+        "discount": "discount_inr",
+        "total_inr": "total_inr",
+        "total": "total_inr",
+        "bill_amount": "total_inr",
+        "net_amount": "total_inr",
+        "amount": "total_inr",
+        "paid_inr": "paid_inr",
+        "paid_amount": "paid_inr",
+        "paid": "paid_inr",
+        "payment_method": "payment_method",
+        "payment_mode": "payment_method",
+        "payment_type": "payment_method",
+        "payment": "payment_method",
+        "mode": "payment_method",
+        "notes": "notes",
+        "note": "notes",
+    }
+
+    col_idx_map: dict[str, int] = {}
+    for idx, h in enumerate(raw_headers):
+        if h is None:
+            continue
+        key = str(h).strip().lower().replace(" ", "_")
+        if key in header_aliases and header_aliases[key] not in col_idx_map:
+            col_idx_map[header_aliases[key]] = idx
+
+    if "mobile" not in col_idx_map:
+        raise HTTPException(status_code=400, detail="Missing required 'mobile' column in Excel header")
+
+    store = db.get(Store, principal.user.store_id)
+    if not store:
+        raise HTTPException(status_code=404, detail="Store not found")
+    local_tz = ZoneInfo(store.timezone)
+
+    # Preload variants by SKU for fast lookup
+    variants = db.scalars(
+        select(ProductVariant)
+        .options(joinedload(ProductVariant.product))
+        .where(ProductVariant.store_id == store.id)
+    ).all()
+    sku_map = {v.sku.strip().upper(): v for v in variants}
+
+    # Preload existing customers for Priority-1 mobile matching (exact + last 10 digits)
+    existing_customers = db.scalars(
+        select(Customer).where(Customer.store_id == store.id)
+    ).all()
+    customer_by_mobile: dict[str, Customer] = {}
+    customer_by_last10: dict[str, Customer] = {}
+    for c in existing_customers:
+        customer_by_mobile[c.mobile] = c
+        digits = "".join(ch for ch in c.mobile if ch.isdigit())
+        if len(digits) >= 10:
+            customer_by_last10[digits[-10:]] = c
+
+    grouped_invoices: dict[str, dict] = {}
+    errors: list[str] = []
+    skipped: list[str] = []
+    customers_created = 0
+    matched_customer_ids: set[uuid.UUID] = set()
+
+    for row_num, row in enumerate(rows_iter, start=2):
+        if not row or all(v is None or str(v).strip() == "" for v in row):
+            continue
+
+        def cell(field: str):
+            i = col_idx_map.get(field)
+            return row[i] if i is not None and i < len(row) else None
+
+        raw_mobile = _clean_excel_mobile(cell("mobile"))
+        digits = "".join(ch for ch in raw_mobile if ch.isdigit())
+        if len(digits) < 10:
+            errors.append(f"Row {row_num}: invalid mobile '{raw_mobile}'")
+            continue
+
+        norm_mobile = _normalize_mobile(raw_mobile)
+        last10 = digits[-10:]
+        cust_name_raw = cell("customer_name")
+        cust_name = str(cust_name_raw).strip() if cust_name_raw is not None and str(cust_name_raw).strip() else None
+
+        # Priority 1: Match existing customer by mobile number; otherwise create new customer
+        customer = customer_by_mobile.get(norm_mobile) or customer_by_last10.get(last10)
+        if customer is None:
+            customer = Customer(
+                store_id=store.id,
+                mobile=norm_mobile,
+                full_name=cust_name,
+            )
+            db.add(customer)
+            db.flush()
+            customer_by_mobile[norm_mobile] = customer
+            customer_by_last10[last10] = customer
+            customers_created += 1
+        else:
+            matched_customer_ids.add(customer.id)
+            if cust_name and not customer.full_name:
+                customer.full_name = cust_name
+
+        raw_sku = str(cell("sku") or "").strip().upper()
+        variant = sku_map.get(raw_sku) if raw_sku else None
+        raw_item_name = str(cell("item_name") or "").strip()
+        if not raw_item_name:
+            if variant and variant.product:
+                raw_item_name = f"{variant.product.name} · {variant.name}"
+            elif variant:
+                raw_item_name = variant.name
+            else:
+                raw_item_name = "Imported Sale Item"
+
+        try:
+            qty = max(1, int(float(cell("quantity") or 1)))
+        except (TypeError, ValueError):
+            qty = 1
+
+        try:
+            discount_inr = float(cell("discount_inr") or 0)
+        except (TypeError, ValueError):
+            discount_inr = 0.0
+
+        unit_price_raw = cell("unit_price_inr")
+        total_raw = cell("total_inr")
+
+        try:
+            total_inr = float(total_raw) if total_raw is not None and str(total_raw).strip() != "" else None
+        except (TypeError, ValueError):
+            total_inr = None
+
+        try:
+            unit_inr = float(unit_price_raw) if unit_price_raw is not None and str(unit_price_raw).strip() != "" else None
+        except (TypeError, ValueError):
+            unit_inr = None
+
+        if total_inr is None and unit_inr is None:
+            if variant:
+                unit_inr = variant.regular_price_paise / 100.0
+                total_inr = max(0.0, unit_inr * qty - discount_inr)
+            else:
+                errors.append(f"Row {row_num}: provide total_inr or unit_price_inr")
+                continue
+        elif total_inr is None and unit_inr is not None:
+            total_inr = max(0.0, unit_inr * qty - discount_inr)
+        elif total_inr is not None and unit_inr is None:
+            unit_inr = (total_inr + discount_inr) / qty if qty > 0 else total_inr
+
+        total_paise = max(0, round(total_inr * 100))
+        unit_paise = max(0, round(unit_inr * 100))
+        discount_paise = max(0, round(discount_inr * 100))
+
+        paid_raw = cell("paid_inr")
+        try:
+            paid_paise = (
+                max(0, round(float(paid_raw) * 100))
+                if paid_raw is not None and str(paid_raw).strip() != ""
+                else total_paise
+            )
+        except (TypeError, ValueError):
+            paid_paise = total_paise
+        paid_paise = min(paid_paise, total_paise)
+
+        method_raw = str(cell("payment_method") or "CASH").strip().upper()
+        method = method_raw if method_raw in {"CASH", "UPI", "CARD"} else "CASH"
+
+        issued_at = _parse_excel_date(cell("sale_date"), local_tz)
+        inv_num_raw = str(cell("invoice_number") or "").strip()
+        group_key = f"INV::{inv_num_raw}::{customer.id}" if inv_num_raw else f"ROW::{row_num}"
+        notes = str(cell("notes") or "").strip() or None
+
+        if group_key not in grouped_invoices:
+            grouped_invoices[group_key] = {
+                "customer": customer,
+                "invoice_number": inv_num_raw or None,
+                "issued_at": issued_at,
+                "method": method,
+                "notes": notes,
+                "paid_paise": 0,
+                "lines": [],
+            }
+        grouped_invoices[group_key]["paid_paise"] += paid_paise
+        grouped_invoices[group_key]["lines"].append(
+            {
+                "variant": variant,
+                "sku": variant.sku if variant else (raw_sku or "IMPORT"),
+                "name": raw_item_name[:220],
+                "qty": qty,
+                "unit_paise": unit_paise,
+                "discount_paise": discount_paise,
+                "total_paise": total_paise,
+            }
+        )
+
+    invoices_created = 0
+    items_imported = 0
+
+    for grp in grouped_invoices.values():
+        inv_num = grp["invoice_number"]
+        if inv_num:
+            exists = db.scalar(select(Invoice).where(Invoice.invoice_number == inv_num))
+            if exists:
+                skipped.append(f"Invoice '{inv_num}' already exists (skipped)")
+                continue
+        else:
+            inv_num = _generate_invoice_number(db, store)
+
+        customer = grp["customer"]
+        lines = grp["lines"]
+        subtotal_paise = sum(l["unit_paise"] * l["qty"] for l in lines)
+        discount_paise = sum(l["discount_paise"] for l in lines)
+        total_paise = sum(l["total_paise"] for l in lines)
+        paid_paise = min(grp["paid_paise"], total_paise)
+        credit_due_paise = max(0, total_paise - paid_paise)
+
+        invoice = Invoice(
+            store_id=store.id,
+            invoice_number=inv_num,
+            idempotency_key=f"excel-import-{inv_num}-{uuid.uuid4().hex[:8]}",
+            customer_id=customer.id,
+            cashier_user_id=principal.user.id,
+            invoice_type="SALE",
+            status="COMPLETED",
+            member_pricing_applied=False,
+            subtotal_paise=subtotal_paise,
+            member_savings_paise=0,
+            discount_paise=discount_paise,
+            taxable_paise=total_paise,
+            tax_paise=0,
+            total_paise=total_paise,
+            paid_paise=paid_paise,
+            credit_due_paise=credit_due_paise,
+            issued_at=grp["issued_at"],
+        )
+        db.add(invoice)
+        db.flush()
+
+        for l in lines:
+            v = l["variant"]
+            db.add(
+                InvoiceItem(
+                    invoice_id=invoice.id,
+                    variant_id=v.id if v else None,
+                    sku_snapshot=l["sku"][:64],
+                    name_snapshot=l["name"],
+                    hsn_snapshot=None,
+                    gst_rate_bps=0,
+                    quantity=l["qty"],
+                    mrp_paise=v.mrp_paise if v else l["unit_paise"],
+                    unit_base_price_paise=l["unit_paise"],
+                    unit_applied_price_paise=l["unit_paise"],
+                    is_price_overridden=False,
+                    item_discount_paise=l["discount_paise"],
+                    taxable_paise=l["total_paise"],
+                    tax_paise=0,
+                    line_total_paise=l["total_paise"],
+                )
+            )
+            items_imported += 1
+
+        if paid_paise > 0:
+            payment = Payment(
+                store_id=store.id,
+                customer_id=customer.id,
+                method=grp["method"],
+                amount_paise=paid_paise,
+                reference=grp["notes"] or f"Excel Import ({inv_num})",
+                verified_manually=True,
+                received_at=grp["issued_at"],
+                received_by_user_id=principal.user.id,
+            )
+            db.add(payment)
+            db.flush()
+            db.add(
+                PaymentAllocation(
+                    payment_id=payment.id,
+                    invoice_id=invoice.id,
+                    amount_paise=paid_paise,
+                )
+            )
+
+        if credit_due_paise > 0:
+            db.add(
+                CustomerReceivable(
+                    store_id=store.id,
+                    customer_id=customer.id,
+                    invoice_id=invoice.id,
+                    original_amount_paise=credit_due_paise,
+                    outstanding_paise=credit_due_paise,
+                    status="OPEN",
+                )
+            )
+
+        if paid_paise > 0:
+            apply_loyalty_spend_delta(
+                db,
+                store_id=store.id,
+                customer_id=customer.id,
+                amount_delta_paise=paid_paise,
+                source_type="EXCEL_IMPORT",
+                source_id=str(invoice.id),
+                note=f"Excel import {inv_num}",
+                event_date=grp["issued_at"].astimezone(local_tz).date(),
+            )
+
+        invoices_created += 1
+
+    record_audit(
+        db,
+        store_id=store.id,
+        actor_type="STAFF",
+        actor_id=str(principal.user.id),
+        action="sales.excel_imported",
+        entity_type="invoice",
+        entity_id="batch",
+        meta={
+            "actor_username": principal.user.username,
+            "invoices_created": invoices_created,
+            "items_imported": items_imported,
+            "customers_created": customers_created,
+            "customers_matched": len(matched_customer_ids),
+            "skipped_count": len(skipped),
+            "error_count": len(errors),
+        },
+    )
+    db.commit()
+
+    return {
+        "invoices_created": invoices_created,
+        "items_imported": items_imported,
+        "customers_created": customers_created,
+        "customers_matched": len(matched_customer_ids),
+        "skipped": skipped,
+        "errors": errors,
+    }

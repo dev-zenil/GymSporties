@@ -69,18 +69,11 @@ def seed_database(db: Session) -> None:
     store_loc = StockLocation(
         store_id=store.id,
         code="STORE",
-        name="Indiranagar Store Floor",
+        name="Nava Naroda Store Floor",
         location_type="STORE",
         is_sellable_pos=True,
     )
-    wh_loc = StockLocation(
-        store_id=store.id,
-        code="WAREHOUSE",
-        name="Backroom Warehouse",
-        location_type="WAREHOUSE",
-        is_sellable_pos=False,
-    )
-    db.add_all([store_loc, wh_loc])
+    db.add(store_loc)
     db.flush()
 
     # 2. Permissions & Roles
@@ -301,7 +294,6 @@ def seed_database(db: Session) -> None:
             "cost": 225000,
             "exp": date(2027, 10, 31),
             "store_qty": 0,  # OOS to demonstrate wishlist-only behavior
-            "wh_qty": 6,     # Exists in warehouse, must transfer to store before POS sale!
             "restock": date.today() + timedelta(days=5),
             "img": "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=800&q=80",
         },
@@ -360,8 +352,6 @@ def seed_database(db: Session) -> None:
 
         if item["store_qty"] > 0:
             db.add(InventoryBalance(store_id=store.id, variant_id=v.id, batch_id=batch.id, location_id=store_loc.id, quantity=item["store_qty"]))
-        if item["wh_qty"] > 0:
-            db.add(InventoryBalance(store_id=store.id, variant_id=v.id, batch_id=batch.id, location_id=wh_loc.id, quantity=item["wh_qty"]))
 
     # 5. Membership Plans
     pro_plan = MembershipPlan(
