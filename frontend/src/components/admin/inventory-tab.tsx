@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Check, ChevronDown, ChevronUp, ClipboardList, Download, Edit3, FolderPlus, PackagePlus, Plus, Search, ShieldCheck, Trash2, Upload, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronUp, ClipboardList, Copy, Download, Edit3, FolderPlus, ImagePlus, PackagePlus, Plus, Search, ShieldCheck, Trash2, Upload, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { formatDateShort, formatDateTime, formatINR } from "@/lib/format";
 import { useStaffAuth } from "@/lib/use-staff-auth";
@@ -127,6 +127,16 @@ export function InventoryTab() {
   >("all");
   const [invCategoryFilter, setInvCategoryFilter] = useState("ALL");
   const [invStockFilter, setInvStockFilter] = useState<"ALL" | "IN_STOCK" | "LOW" | "OUT">("ALL");
+
+  // Bulk WebP Media Uploader state
+  const [showBulkMedia, setShowBulkMedia] = useState(false);
+  const [mediaUploading, setMediaUploading] = useState(false);
+  const [mediaProvider, setMediaProvider] = useState<string | null>(null);
+  const [uploadedMedia, setUploadedMedia] = useState<
+    Array<{ filename: string; url: string; size_bytes: number }>
+  >([]);
+  const [mediaErrors, setMediaErrors] = useState<Array<{ filename: string; error: string }>>([]);
+  const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
 
   // Optimized New Product + Initial Stock Entry UI
   const [showNewProd, setShowNewProd] = useState(false);
@@ -431,6 +441,51 @@ export function InventoryTab() {
     }
   };
 
+  const handleBulkMediaUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    setMediaUploading(true);
+    setMediaErrors([]);
+    setErr(null);
+    try {
+      const fd = new FormData();
+      Array.from(files).forEach((file) => fd.append("files", file));
+      const res = await apiFetch<{
+        provider: string;
+        uploaded: Array<{ filename: string; url: string; size_bytes: number }>;
+        errors: Array<{ filename: string; error: string }>;
+      }>("/api/inventory/media/bulk-upload", {
+        method: "POST",
+        body: fd,
+      });
+      setMediaProvider(res.provider);
+      setUploadedMedia((prev) => [...res.uploaded, ...prev]);
+      setMediaErrors(res.errors || []);
+    } catch (e2: unknown) {
+      setErr(e2 instanceof Error ? e2.message : "Bulk WebP upload failed");
+    } finally {
+      setMediaUploading(false);
+      e.target.value = "";
+    }
+  };
+
+  const copyMediaUrl = async (url: string) => {
+    const fullUrl = url.startsWith("/") ? `${window.location.origin}${url}` : url;
+    await navigator.clipboard.writeText(fullUrl);
+    setCopiedUrl(url);
+    setTimeout(() => setCopiedUrl((cur) => (cur === url ? null : cur)), 1600);
+  };
+
+  const copyAllMediaUrls = async () => {
+    const lines = uploadedMedia.map((m) => {
+      const fullUrl = m.url.startsWith("/") ? `${window.location.origin}${m.url}` : m.url;
+      return `${m.filename}\t${fullUrl}`;
+    });
+    await navigator.clipboard.writeText(lines.join("\n"));
+    setCopiedUrl("__ALL__");
+    setTimeout(() => setCopiedUrl((cur) => (cur === "__ALL__" ? null : cur)), 1600);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -455,25 +510,144 @@ export function InventoryTab() {
             </>
           )}
           {canManage && (
-            <button
-              type="button"
-              onClick={() =>
-                setShowNewProd((v) => {
-                  const next = !v;
-                  if (next && !npSku.trim()) {
-                    setNpSku(computeNextAutoSku());
-                  }
-                  return next;
-                })
-              }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] text-xs font-semibold"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{showNewProd ? "Close Product Entry" : "New Product Entry"}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setShowBulkMedia((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border text-xs font-semibold ${
+                  showBulkMedia
+                    ? "border-[var(--gs-primary)] bg-[var(--gs-primary-container)] text-[var(--gs-on-primary-container)]"
+                    : "border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)]"
+                }`}
+              >
+                <ImagePlus className="w-3.5 h-3.5 text-[var(--gs-primary)]" />
+                <span>Bulk WebP Upload</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setShowNewProd((v) => {
+                    const next = !v;
+                    if (next && !npSku.trim()) {
+                      setNpSku(computeNextAutoSku());
+                    }
+                    return next;
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] text-xs font-semibold"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{showNewProd ? "Close Product Entry" : "New Product Entry"}</span>
+              </button>
+            </>
           )}
         </div>
       </div>
+
+      {/* Bulk WebP CDN Uploader */}
+      {showBulkMedia && (
+        <div className="rounded-[8px] border border-[var(--gs-primary)] bg-[var(--gs-surface-lowest)] p-4 space-y-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gs-outline-variant)] pb-3">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2 font-display font-bold text-sm text-[var(--gs-primary)]">
+                <ImagePlus className="w-4 h-4" />
+                <span>Bulk WebP Product Image Uploader</span>
+                {mediaProvider && (
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--gs-surface-low)] border border-[var(--gs-outline-variant)] text-[10px] font-mono-num uppercase text-[var(--gs-on-surface)]">
+                    {mediaProvider === "vercel_blob"
+                      ? "Vercel Blob CDN"
+                      : mediaProvider === "cloudinary"
+                        ? "Cloudinary CDN"
+                        : "Local Storage"}
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-[var(--gs-on-surface-variant)]">
+                Upload multiple .webp images at once (max 5 MB each), then copy links into your CSV/Excel{" "}
+                <span className="font-mono-num">image_url</span> column.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {uploadedMedia.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void copyAllMediaUrls()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-semibold hover:border-[var(--gs-primary)]"
+                >
+                  {copiedUrl === "__ALL__" ? <Check className="w-3.5 h-3.5 text-[var(--gs-success)]" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedUrl === "__ALL__" ? "Copied All!" : "Copy Filename + URLs"}</span>
+                </button>
+              )}
+              <label className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] font-semibold cursor-pointer">
+                <Upload className="w-3.5 h-3.5" />
+                <span>{mediaUploading ? "Uploading..." : "Select WebP Files"}</span>
+                <input
+                  type="file"
+                  multiple
+                  accept=".webp,image/webp,.png,.jpg,.jpeg,.avif"
+                  disabled={mediaUploading}
+                  onChange={handleBulkMediaUpload}
+                  className="hidden"
+                />
+              </label>
+            </div>
+          </div>
+
+          {mediaErrors.length > 0 && (
+            <div className="p-2.5 rounded-[6px] border border-[var(--gs-error)] bg-[var(--gs-error-container)] text-[var(--gs-on-error-container)] space-y-0.5">
+              {mediaErrors.map((me, i) => (
+                <p key={i}>
+                  {me.filename}: {me.error}
+                </p>
+              ))}
+            </div>
+          )}
+
+          {uploadedMedia.length > 0 && (
+            <div className="max-h-72 overflow-y-auto divide-y divide-[var(--gs-outline-variant)] rounded-[6px] border border-[var(--gs-outline-variant)]">
+              {uploadedMedia.map((item, idx) => (
+                <div key={`${item.url}-${idx}`} className="p-2.5 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <img
+                      src={item.url}
+                      alt={item.filename}
+                      className="h-10 w-10 rounded object-cover border border-[var(--gs-outline-variant)] shrink-0 bg-black"
+                    />
+                    <div className="min-w-0">
+                      <p className="font-semibold truncate">
+                        {item.filename}{" "}
+                        <span className="font-mono-num text-[10px] text-[var(--gs-on-surface-variant)]">
+                          ({Math.max(1, Math.round(item.size_bytes / 1024))} KB)
+                        </span>
+                      </p>
+                      <p className="font-mono-num text-[11px] text-[var(--gs-on-surface-variant)] truncate">
+                        {item.url}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void copyMediaUrl(item.url)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-semibold shrink-0 hover:border-[var(--gs-primary)]"
+                  >
+                    {copiedUrl === item.url ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-[var(--gs-success)]" />
+                        <span className="text-[var(--gs-success)]">Copied!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5 text-[var(--gs-primary)]" />
+                        <span>Copy URL</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {msg && (
         <div className="p-3 rounded-[6px] bg-[var(--gs-success-container)] text-[var(--gs-on-success-container)] text-xs font-semibold">

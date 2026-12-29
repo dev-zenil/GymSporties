@@ -2081,12 +2081,17 @@ def download_sales_import_template(
         cell.font = header_font
 
     sample_rows = [
-        ["9876543210", "Arjun Mehta", "2026-12-28", "EXT-2026-001", "GS-WHEY-1KG", "Whey Concentrate 1 kg", 1, 2499, 0, 2499, 2499, "UPI", "Counter sale"],
-        ["9988776655", "New Walk-In Customer", "2026-12-28", "", "", "Creatine Monohydrate 250g", 2, 850, 100, 1600, 1600, "CASH", "Auto invoice & customer"],
+        ["9876543210", "Arjun Mehta", "2026-12-28", "EXT-2026-001", "GS-WHEY-1KG", "Whey Concentrate 1 kg", 1, 2499, 0, None, None, "UPI", "Counter sale"],
+        ["9988776655", "New Walk-In Customer", "2026-12-28", "", "", "Creatine Monohydrate 250g", 2, 850, 100, None, None, "CASH", "Auto invoice & customer"],
     ]
     for r_idx, row_vals in enumerate(sample_rows, start=2):
         ws.append(row_vals)
+
+    # Apply formulas across rows 2..501 so total_inr & paid_inr auto-calculate
+    for r_idx in range(2, 502):
         ws.cell(row=r_idx, column=1).number_format = "@"
+        ws.cell(row=r_idx, column=10).value = f'=IF(AND(G{r_idx}="",H{r_idx}=""),"",MAX(0,N(G{r_idx})*N(H{r_idx})-N(I{r_idx})))'
+        ws.cell(row=r_idx, column=11).value = f'=IF(J{r_idx}="","",J{r_idx})'
 
     widths = [16, 22, 14, 18, 16, 28, 10, 15, 13, 13, 13, 16, 24]
     for idx, w in enumerate(widths, start=1):

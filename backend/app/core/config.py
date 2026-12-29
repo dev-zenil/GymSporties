@@ -6,7 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(".env", ".env.local"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     SMS_PROVIDER: str = "sandbox"
     STORAGE_DIR: str = "./storage"
     COOKIE_SECURE: bool = False
+    BLOB_READ_WRITE_TOKEN: str | None = None
+    CLOUDINARY_CLOUD_NAME: str | None = None
+    CLOUDINARY_UPLOAD_PRESET: str | None = None
 
     @property
     def cors_origin_list(self) -> list[str]:

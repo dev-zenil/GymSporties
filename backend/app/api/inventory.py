@@ -5,7 +5,8 @@ import secrets
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
+import httpx
 from pydantic import BaseModel, Field
 from sqlalchemy import asc, desc, func, select, update
 from sqlalchemy.orm import Session, joinedload
@@ -1650,6 +1651,8 @@ def download_purchase_template_xlsx(
     _principal: StaffPrincipal = Depends(require_permission("purchase.manage")),
 ):
     from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+    from openpyxl.utils import get_column_letter
 
     wb = Workbook()
     ws = wb.active
@@ -1670,8 +1673,19 @@ def download_purchase_template_xlsx(
         "expiry_date",
         "hsn_code",
         "gst_rate_pct",
+        "image_url",
+        "line_cost_total_inr",
+        "margin_pct",
     ]
     ws.append(headers)
+
+    header_fill = PatternFill(start_color="1C1B1B", end_color="1C1B1B", fill_type="solid")
+    header_font = Font(color="FFB70F", bold=True)
+    for col_idx in range(1, len(headers) + 1):
+        cell = ws.cell(row=1, column=col_idx)
+        cell.fill = header_fill
+        cell.font = header_font
+
     ws.append([
         "GS-WHEY-1KG",
         "Whey Isolate 1kg",
@@ -1688,7 +1702,22 @@ def download_purchase_template_xlsx(
         "2027-12-31",
         "2106",
         18,
+        "",
+        None,
+        None,
     ])
+
+    # Apply formulas across rows 2..501 for line_cost_total_inr & margin_pct + text formats for barcode/HSN
+    for r_idx in range(2, 502):
+        ws.cell(row=r_idx, column=6).number_format = "@"
+        ws.cell(row=r_idx, column=14).number_format = "@"
+        ws.cell(row=r_idx, column=17).value = f'=IF(AND(H{r_idx}="",I{r_idx}=""),"",N(H{r_idx})*N(I{r_idx}))'
+        ws.cell(row=r_idx, column=18).value = f'=IF(OR(K{r_idx}="",I{r_idx}="",N(K{r_idx})=0),"",ROUND((N(K{r_idx})-N(I{r_idx}))/N(K{r_idx})*100,1))'
+
+    widths = [16, 24, 20, 18, 18, 18, 14, 10, 14, 12, 16, 16, 14, 12, 13, 36, 18, 12]
+    for idx, w in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(idx)].width = w
+
     buf = io.BytesIO()
     wb.save(buf)
     buf.seek(0)
@@ -1870,6 +1899,10 @@ async def import_purchase_excel(
                 )
                 db.add(prod)
                 db.flush()
+
+                img_url = _pick(row, "image_url", "image", "img_url")
+                if img_url:
+                    db.add(ProductImage(product_id=prod.id, url=img_url, alt_text=final_name))
 
                 eff_reg = reg_paise or mrp_paise or unit_cost_paise
                 eff_mrp = mrp_paise or eff_reg
@@ -2087,3 +2120,97 @@ def update_best_sellers(
     )
     db.commit()
     return {"ok": True, "featured_count": featured_count}
+
+
+@router.post("/media/bulk-upload")
+async def bulk_upload_webp_media(
+    files: list[UploadFile] = File(...),
+    _principal: StaffPrincipal = Depends(require_permission("inventory.manage")),
+):
+    import os
+    from pathlib import Path
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    blob_token = settings.BLOB_READ_WRITE_TOKEN or os.getenv("BLOB_READ_WRITE_TOKEN")
+    cloud_name = settings.CLOUDINARY_CLOUD_NAME or os.getenv("CLOUDINARY_CLOUD_NAME")
+    cloud_preset = settings.CLOUDINARY_UPLOAD_PRESET or os.getenv("CLOUDINARY_UPLOAD_PRESET")
+
+    uploaded: list[dict] = []
+    errors: list[dict] = []
+    provider = "vercel_blob" if blob_token else ("cloudinary" if (cloud_name and cloud_preset) else "local")
+
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        for f in files:
+            orig_name = Path(f.filename or "image.webp").name
+            ext = Path(orig_name).suffix.lower() or ".webp"
+            if ext not in {".webp", ".png", ".jpg", ".jpeg", ".avif"}:
+                errors.append({"filename": orig_name, "error": "Unsupported format (use .webp, .png, .jpg, or .avif)"})
+                continue
+
+            raw = await f.read()
+            if not raw:
+                errors.append({"filename": orig_name, "error": "Empty file"})
+                continue
+            if len(raw) > 5 * 1024 * 1024:
+                errors.append({"filename": orig_name, "error": "File exceeds 5 MB limit"})
+                continue
+
+            safe_stem = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in Path(orig_name).stem).strip("-") or "img"
+            ctype = f.content_type or ("image/webp" if ext == ".webp" else "image/jpeg")
+
+            if blob_token:
+                blob_path = f"products/{safe_stem}-{secrets.token_hex(3)}{ext}"
+                res = await client.put(
+                    f"https://blob.vercel-storage.com/{blob_path}",
+                    content=raw,
+                    headers={
+                        "Authorization": f"Bearer {blob_token}",
+                        "x-content-type": ctype,
+                        "x-add-random-suffix": "1",
+                    },
+                )
+                if res.status_code >= 400:
+                    errors.append({"filename": orig_name, "error": f"Vercel Blob upload failed ({res.status_code})"})
+                    continue
+                data = res.json()
+                uploaded.append({"filename": orig_name, "url": data.get("url", ""), "size_bytes": len(raw)})
+            elif cloud_name and cloud_preset:
+                res = await client.post(
+                    f"https://api.cloudinary.com/v1_1/{cloud_name}/image/upload",
+                    data={"upload_preset": cloud_preset},
+                    files={"file": (orig_name, raw, ctype)},
+                )
+                if res.status_code >= 400:
+                    errors.append({"filename": orig_name, "error": f"Cloudinary upload failed ({res.status_code})"})
+                    continue
+                data = res.json()
+                uploaded.append({"filename": orig_name, "url": data.get("secure_url") or data.get("url", ""), "size_bytes": len(raw)})
+            else:
+                media_dir = settings.storage_path / "media"
+                media_dir.mkdir(parents=True, exist_ok=True)
+                stored_name = f"{safe_stem}-{secrets.token_hex(4)}{ext}"
+                (media_dir / stored_name).write_bytes(raw)
+                uploaded.append({
+                    "filename": orig_name,
+                    "url": f"/api/inventory/media/{stored_name}",
+                    "size_bytes": len(raw),
+                })
+
+    return {"provider": provider, "uploaded": uploaded, "errors": errors}
+
+
+@router.get("/media/{filename}")
+def serve_local_media(filename: str):
+    from pathlib import Path
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    safe_name = Path(filename).name
+    target = settings.storage_path / "media" / safe_name
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="Media file not found")
+    return FileResponse(
+        target,
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
