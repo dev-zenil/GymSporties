@@ -164,48 +164,13 @@ export default function ProfilePage() {
   return (
     <StorefrontShell>
       <div className="mx-auto max-w-[1280px] px-4 sm:px-8 py-6 sm:py-10 space-y-6">
-        {/* Clean Account Header */}
-        <div className="rounded-[20px] border border-[#313030] bg-[#121212] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <span className="h-11 w-11 rounded-full bg-[var(--gs-primary)] text-[var(--gs-on-primary)] flex items-center justify-center font-display font-bold text-base shrink-0">
-              {(profile?.full_name || "G")[0].toUpperCase()}
-            </span>
-            <div>
-              <h1 className="font-display text-xl font-bold leading-tight">
-                {profile?.full_name || "My Account"}
-              </h1>
-              <p className="font-mono-num text-xs text-[var(--gs-on-surface-variant)]">
-                {profile ? profile.mobile : "Sign in to access your account"}
-              </p>
-            </div>
-          </div>
-
-          {profile && (
-            <div className="flex items-center gap-2">
-              <Link
-                href="/rewards"
-                className="px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-xs font-semibold"
-              >
-                365-Day Rewards
-              </Link>
-              <button
-                type="button"
-                onClick={logout}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-[var(--gs-outline-variant)] text-xs font-semibold hover:text-[var(--gs-error)]"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Sign out</span>
-              </button>
-            </div>
-          )}
-        </div>
-
         {authLoading ? (
           <LoadingScreen fullScreen={false} label="Loading your account..." />
         ) : !profile ? (
           <div className="rounded-[20px] border border-[#313030] bg-[#121212] p-8 text-center space-y-3">
             <User className="w-8 h-8 mx-auto text-[#FFB70F]" />
-            <p className="font-display font-semibold text-white">Sign in to access your profile, membership &amp; invoices</p>
+            <h1 className="font-display text-xl font-bold text-white">My Account</h1>
+            <p className="text-sm text-[#ADABAA]">Sign in to access your profile, membership &amp; invoices</p>
             <Link
               href="/login?next=/profile"
               className="inline-flex items-center h-11 px-6 rounded-full bg-[#FFB70F] text-black text-sm font-bold"
@@ -215,27 +180,49 @@ export default function ProfilePage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left Column: Member Sidebar Card */}
+            {/* Left Column: Unified Member Card (no duplicate name/number) */}
             <aside className="lg:col-span-4 rounded-[20px] border border-[#313030] bg-[#121212] p-5 space-y-5">
-              <div className="flex items-center gap-3.5">
-                <span className="h-14 w-14 rounded-full bg-[#FFB70F] text-black flex items-center justify-center font-display font-bold text-lg shrink-0">
-                  {(profile.full_name || "GS").slice(0, 2).toUpperCase()}
-                </span>
-                <div className="min-w-0">
-                  <h2 className="font-display text-xl font-bold text-white truncate">
-                    {profile.full_name || "Member"}
-                  </h2>
-                  <p className="font-mono-num text-xs text-[#ADABAA] truncate">
-                    {profile.mobile} · {membership?.active_membership ? membership.active_membership.plan_name : "Standard"}
-                  </p>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <span className="h-13 w-13 rounded-full bg-[#FFB70F] text-black flex items-center justify-center font-display font-bold text-lg shrink-0">
+                    {(profile.full_name || "GS").slice(0, 2).toUpperCase()}
+                  </span>
+                  <div className="min-w-0">
+                    <h1 className="font-display text-xl font-bold text-white truncate">
+                      {profile.full_name || "Member"}
+                    </h1>
+                    <p className="font-mono-num text-xs text-[#ADABAA] truncate mt-0.5">
+                      {profile.mobile}
+                    </p>
+                    <span className="inline-flex mt-1.5 px-2 py-0.5 rounded-full bg-[#1C1B1B] border border-[#313030] text-[10px] font-semibold text-[#FFB70F]">
+                      {membership?.active_membership ? membership.active_membership.plan_name : "Standard"}
+                    </span>
+                  </div>
                 </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  href="/rewards"
+                  className="h-9 px-3 rounded-full border border-[#313030] bg-[#1C1B1B] text-xs font-semibold text-white inline-flex items-center justify-center hover:border-[#FFB70F] transition-colors"
+                >
+                  365-Day Rewards
+                </Link>
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="h-9 px-3 rounded-full border border-[#313030] bg-[#1C1B1B] text-xs font-semibold text-[#ADABAA] inline-flex items-center justify-center gap-1.5 hover:border-[#FF5449]/60 hover:text-[#FF5449] transition-colors"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Sign out</span>
+                </button>
               </div>
 
               {/* Mini Loyalty Progress */}
               {(() => {
                 const mini = resolveLoyaltyProgress(loyaltyMini);
                 return (
-                  <div className="rounded-[14px] border border-[#313030] bg-[#1C1B1B] p-4 space-y-1.5">
+                  <div className="rounded-[14px] border border-[#313030] bg-[#1C1B1B] p-4 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[#FFB70F]">
                         {mini.nextMilestone && mini.milestoneNumber
@@ -247,8 +234,17 @@ export default function ProfilePage() {
                       </span>
                     </div>
                     <p className="font-mono-num text-sm font-bold text-white">
-                      {formatINR(mini.currentSpend)} / {formatINR(mini.targetThreshold)}
+                      {formatINR(mini.currentSpend)}{" "}
+                      <span className="text-xs font-medium text-[#ADABAA]">
+                        / {formatINR(mini.targetThreshold)}
+                      </span>
                     </p>
+                    <div className="h-1.5 w-full rounded-full bg-[#313030] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#FFB70F] transition-all duration-500"
+                        style={{ width: `${Math.min(100, Math.max(0, mini.pct))}%` }}
+                      />
+                    </div>
                   </div>
                 );
               })()}
@@ -306,7 +302,7 @@ export default function ProfilePage() {
             {/* Right Column: Tabs + Content */}
             <div className="lg:col-span-8 space-y-5 min-w-0">
               {/* Clean Segmented Tab Navigation */}
-              <div className="flex gap-2 overflow-x-auto pb-1">
+              <div className="flex flex-wrap gap-2">
                 {[
                   { key: "wishlist", label: "Wishlist", icon: Bookmark },
                   { key: "invoices", label: "Invoices & Returns", icon: FileText },
@@ -320,7 +316,7 @@ export default function ProfilePage() {
                       key={t.key}
                       type="button"
                       onClick={() => setTab(t.key as TabKey)}
-                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold shrink-0 border transition-colors ${
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors ${
                         tab === t.key
                           ? "bg-[#FFB70F] text-black border-[#FFB70F]"
                           : "bg-[#121212] text-[#ADABAA] border-[#313030] hover:text-white"
