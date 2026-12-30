@@ -13,6 +13,14 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       {
+        source: "/linktree",
+        destination: "/linktree/index.html",
+      },
+      {
+        source: "/linktree/",
+        destination: "/linktree/index.html",
+      },
+      {
         source: "/api/:path*",
         destination: `${API_BACKEND_URL}/api/:path*`,
       },

@@ -12,6 +12,7 @@ export interface CustomerProfile {
   height_cm: number | null;
   weight_kg: number | null;
   whatsapp_opt_in: boolean;
+  allow_profile_edit?: boolean;
   store_credit_paise: number;
   outstanding_dues_paise: number;
   addresses: Array<{

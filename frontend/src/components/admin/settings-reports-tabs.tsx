@@ -425,6 +425,7 @@ export function SettingsTab() {
     pincode: string;
     invoice_prefix: string;
     receipt_footer: string;
+    allow_customer_profile_edit: boolean;
   } | null>(null);
   const [outbox, setOutbox] = useState<Array<{ id: string; channel: string; event_key: string; recipient: string; status: string; created_at: string }>>([]);
   const [backups, setBackups] = useState<Array<{ id: string; trigger_type: string; status: string; artifact_path: string | null; created_at: string }>>([]);
@@ -615,9 +616,19 @@ export function SettingsTab() {
             <input value={store.pincode || ""} onChange={(e) => setStore({ ...store, pincode: e.target.value })} placeholder="Pincode" className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num" />
             <input value={store.receipt_footer || ""} onChange={(e) => setStore({ ...store, receipt_footer: e.target.value })} placeholder="Receipt Footer" className="px-2.5 py-2 rounded border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)]" />
           </div>
-          <button type="submit" className="px-4 py-2 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] font-semibold">
-            Save Store Settings
-          </button>
+          <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input
+              type="checkbox"
+              checked={Boolean(store.allow_customer_profile_edit)}
+              onChange={(e) => setStore({ ...store, allow_customer_profile_edit: e.target.checked })}
+            />
+            <span>Allow storefront customers to edit their profile details</span>
+          </label>
+          <div>
+            <button type="submit" className="px-4 py-2 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] font-semibold">
+              Save Store Settings
+            </button>
+          </div>
         </form>
       )}
 

@@ -27,6 +27,7 @@ class Store(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     invoice_prefix: Mapped[str] = mapped_column(String(16), default="GS", nullable=False)
     next_invoice_seq: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     receipt_footer: Mapped[str | None] = mapped_column(Text)
+    allow_customer_profile_edit: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     stock_locations: Mapped[list["StockLocation"]] = relationship(back_populates="store")

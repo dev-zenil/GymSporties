@@ -1,0 +1,501 @@
+:root {
+  /* GS Nutrients — Performance & Loyalty Storefront Tokens */
+  --primary: #FFB70F;
+  --on-primary: #000000;
+  --primary-hover: #E09F00;
+  --primary-container: #271900;
+  --on-primary-container: #FFDEAA;
+  --gold-soft: #E8C17E;
+
+  --surface: #000000;
+  --on-surface: #FFFFFF;
+  --surface-card: #121212;
+  --on-surface-card: #FFFFFF;
+  --surface-elevated: #1C1B1B;
+  --on-surface-elevated: #E5E2E1;
+  --on-surface-muted: #ADABAA;
+
+  --track-muted: #313030;
+  --outline: #313030;
+  --outline-subtle: #1C1B1B;
+  --success: #2DD881;
+  --on-success: #000000;
+
+  --radius-md: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  --motion-state: 150ms ease-out;
+  --motion-enter: 250ms cubic-bezier(0.2, 0, 0, 1);
+  --motion-ring: 850ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  min-height: 100%;
+  background-color: var(--surface);
+  color: var(--on-surface);
+  font-family: "Instrument Sans", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.container {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 32px 16px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  animation: surfaceEnter var(--motion-enter) both;
+}
+
+/* Profile Header */
+.profile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.avatar-ring {
+  width: 128px;
+  height: 128px;
+  border-radius: var(--radius-xl);
+  background-color: var(--surface-card);
+  border: 1px solid var(--outline);
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 14px;
+}
+
+.wordmark-box {
+  width: min(240px, 76%);
+  margin-top: 2px;
+}
+
+.wordmark-img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.profile-title {
+  font-family: "Afacad Flux", sans-serif;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 36px;
+  letter-spacing: -0.5px;
+  color: var(--on-surface);
+}
+
+.profile-subtitle {
+  max-width: 340px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--on-surface-muted);
+}
+
+.status-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  background-color: var(--surface-card);
+  border: 1px solid var(--outline);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--on-surface-elevated);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background-color: var(--success);
+}
+
+.hours-mono {
+  font-family: "Spline Sans Mono", monospace;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface-muted);
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  background-color: var(--surface-card);
+  border: 1px solid var(--outline-subtle);
+}
+
+/* Milestone Loyalty Card */
+.loyalty-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border-radius: var(--radius-xl);
+  background-color: var(--surface-card);
+  border: 1px solid var(--outline);
+}
+
+.loyalty-ring-wrap {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.loyalty-ring {
+  width: 64px;
+  height: 64px;
+  transform: rotate(-90deg);
+}
+
+.loyalty-ring__track {
+  fill: none;
+  stroke: var(--track-muted);
+  stroke-width: 5;
+}
+
+.loyalty-ring__progress {
+  fill: none;
+  stroke: url(#goldGradient);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 169.65;
+  stroke-dashoffset: 169.65;
+  transition: stroke-dashoffset var(--motion-ring);
+}
+
+.loyalty-ring__value {
+  position: absolute;
+  font-family: "Spline Sans Mono", monospace;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary);
+}
+
+.loyalty-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.loyalty-badge {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background-color: var(--primary-container);
+  color: var(--on-primary-container);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.loyalty-title {
+  font-family: "Afacad Flux", sans-serif;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--on-surface-card);
+}
+
+.loyalty-desc {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--on-surface-muted);
+}
+
+.mono-inline {
+  font-family: "Spline Sans Mono", monospace;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-soft);
+}
+
+/* Link Stack */
+.links-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.link-btn {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 18px;
+  text-decoration: none;
+  transition:
+    background-color var(--motion-state),
+    border-color var(--motion-state),
+    transform var(--motion-state);
+}
+
+.link-btn:active {
+  transform: scale(0.985);
+}
+
+/* Primary Golden Pill CTA */
+.link-btn--primary {
+  border-radius: var(--radius-full);
+  background-color: var(--primary);
+  color: var(--on-primary);
+  border: 1px solid var(--primary);
+}
+
+.link-btn--primary:hover {
+  background-color: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.link-btn--primary .link-btn__meta {
+  color: rgba(0, 0, 0, 0.72);
+}
+
+/* Secondary Elevated Charcoal Cards */
+.link-btn--card {
+  border-radius: var(--radius-md);
+  background-color: var(--surface-card);
+  color: var(--on-surface-card);
+  border: 1px solid var(--outline);
+}
+
+.link-btn--card:hover {
+  background-color: var(--surface-elevated);
+  border-color: var(--primary);
+}
+
+.link-btn--card .link-btn__icon {
+  background-color: var(--surface-elevated);
+  color: var(--primary);
+  border: 1px solid var(--outline-subtle);
+}
+
+.link-btn--card:hover .link-btn__icon {
+  background-color: var(--primary-container);
+  color: var(--primary);
+}
+
+.link-btn__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color var(--motion-state), color var(--motion-state);
+}
+
+.link-btn--primary .link-btn__icon {
+  background-color: rgba(0, 0, 0, 0.12);
+  color: var(--on-primary);
+}
+
+.link-btn__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.link-btn__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.link-btn__title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.link-btn__meta {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--on-surface-muted);
+}
+
+.link-btn__arrow {
+  font-size: 16px;
+  font-weight: 600;
+  opacity: 0.7;
+  transition: transform var(--motion-state), opacity var(--motion-state);
+}
+
+.link-btn:hover .link-btn__arrow {
+  transform: translateX(3px);
+  opacity: 1;
+}
+
+/* Store Location Map Card */
+.map-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius-xl);
+  background-color: var(--surface-card);
+  border: 1px solid var(--outline);
+}
+
+.map-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.map-card__title {
+  font-family: "Afacad Flux", sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 24px;
+  color: var(--on-surface-card);
+}
+
+.map-card__coords {
+  font-family: "Spline Sans Mono", monospace;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface-muted);
+  margin-top: 2px;
+}
+
+.map-card__link {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  background-color: var(--primary-container);
+  border: 1px solid rgba(255, 183, 15, 0.28);
+  white-space: nowrap;
+  transition: background-color var(--motion-state), color var(--motion-state);
+}
+
+.map-card__link:hover {
+  background-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.map-card__frame-wrap {
+  width: 100%;
+  height: 210px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--outline-subtle);
+  background-color: var(--surface-elevated);
+}
+
+.map-card__iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  filter: invert(90%) hue-rotate(180deg) contrast(94%);
+}
+
+/* Utility Bar */
+.utility-bar {
+  display: flex;
+  justify-content: center;
+}
+
+.copy-pill {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--on-surface-elevated);
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-full);
+  padding: 10px 20px;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-state),
+    border-color var(--motion-state),
+    color var(--motion-state),
+    transform var(--motion-state);
+}
+
+.copy-pill:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.copy-pill:active {
+  transform: scale(0.97);
+}
+
+.copy-pill.is-copied {
+  background-color: var(--success);
+  border-color: var(--success);
+  color: var(--on-success);
+}
+
+/* Footer */
+.footer {
+  text-align: center;
+  font-size: 12px;
+  color: var(--on-surface-muted);
+  padding-top: 8px;
+  border-top: 1px solid var(--outline-subtle);
+}
+
+@keyframes surfaceEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

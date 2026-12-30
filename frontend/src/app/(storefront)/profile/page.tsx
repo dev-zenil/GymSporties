@@ -333,13 +333,27 @@ export default function ProfilePage() {
                 })}
               </div>
 
-            {tab === "profile" && (
+            {tab === "profile" && (() => {
+              const canEditProfile = Boolean(profile.allow_profile_edit);
+              return (
               <div className="space-y-6">
                 <form
                   onSubmit={handleSaveProfile}
                   className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-6 space-y-5"
                 >
-                  <h2 className="font-display font-bold text-base">Personal Information</h2>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="font-display font-bold text-base">Personal Information</h2>
+                    {!canEditProfile && (
+                      <span className="px-2.5 py-1 rounded-full bg-[#271900] border border-[#FFB70F]/40 text-[11px] font-semibold text-[#FFB70F]">
+                        Read-Only (Locked by Store)
+                      </span>
+                    )}
+                  </div>
+                  {!canEditProfile && (
+                    <p className="text-xs text-[#ADABAA] bg-[#1C1B1B] border border-[#313030] rounded-[8px] p-3">
+                      Profile editing is currently disabled by the store. Please contact the store counter if you need to update your details.
+                    </p>
+                  )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <label className="space-y-1">
                       <span className="text-xs font-semibold">Mobile Number</span>
@@ -354,27 +368,30 @@ export default function ProfilePage() {
                       <span className="text-xs font-semibold">Full Name</span>
                       <input
                         type="text"
+                        disabled={!canEditProfile}
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        className="w-full px-3 py-2 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-sm"
+                        className="w-full px-3 py-2 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-sm disabled:opacity-65 disabled:cursor-not-allowed"
                       />
                     </label>
                     <label className="space-y-1">
                       <span className="text-xs font-semibold">Email</span>
                       <input
                         type="email"
+                        disabled={!canEditProfile}
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className="w-full px-3 py-2 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-sm"
+                        className="w-full px-3 py-2 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-sm disabled:opacity-65 disabled:cursor-not-allowed"
                       />
                     </label>
                     <label className="space-y-1">
                       <span className="text-xs font-semibold">Date of Birth</span>
                       <input
                         type="date"
+                        disabled={!canEditProfile}
                         value={dob}
                         onChange={(e) => setDob(e.target.value)}
-                        className="w-full px-3 py-2 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-sm"
+                        className="w-full px-3 py-2 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] text-sm disabled:opacity-65 disabled:cursor-not-allowed"
                       />
                     </label>
                     <label className="space-y-1">
@@ -382,9 +399,10 @@ export default function ProfilePage() {
                       <input
                         type="number"
                         step="0.5"
+                        disabled={!canEditProfile}
                         value={heightCm}
                         onChange={(e) => setHeightCm(e.target.value)}
-                        className="w-full px-3 py-2 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num text-sm"
+                        className="w-full px-3 py-2 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num text-sm disabled:opacity-65 disabled:cursor-not-allowed"
                       />
                     </label>
                     <label className="space-y-1">
@@ -392,16 +410,18 @@ export default function ProfilePage() {
                       <input
                         type="number"
                         step="0.5"
+                        disabled={!canEditProfile}
                         value={weightKg}
                         onChange={(e) => setWeightKg(e.target.value)}
-                        className="w-full px-3 py-2 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num text-sm"
+                        className="w-full px-3 py-2 rounded-[6px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-low)] font-mono-num text-sm disabled:opacity-65 disabled:cursor-not-allowed"
                       />
                     </label>
                   </div>
 
-                  <label className="flex items-center gap-2.5 text-xs font-medium cursor-pointer pt-1">
+                  <label className={`flex items-center gap-2.5 text-xs font-medium pt-1 ${canEditProfile ? "cursor-pointer" : "opacity-65 cursor-not-allowed"}`}>
                     <input
                       type="checkbox"
+                      disabled={!canEditProfile}
                       checked={waOptIn}
                       onChange={(e) => setWaOptIn(e.target.checked)}
                     />
@@ -419,50 +439,55 @@ export default function ProfilePage() {
                     </p>
                   )}
 
-                  <button
-                    type="submit"
-                    className="px-5 py-2.5 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] text-xs font-semibold"
-                  >
-                    Save Preferences
-                  </button>
+                  {canEditProfile && (
+                    <button
+                      type="submit"
+                      className="px-5 py-2.5 rounded-[6px] bg-[var(--gs-primary)] text-[var(--gs-on-primary)] text-xs font-semibold"
+                    >
+                      Save Preferences
+                    </button>
+                  )}
                 </form>
 
                 {/* Protected Collapsible Danger Zone (prevents accidental clicks) */}
-                <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setDangerOpen((v) => !v)}
-                    className="w-full p-4 flex items-center justify-between text-xs font-semibold text-[var(--gs-on-surface-variant)] hover:bg-[var(--gs-surface-low)]"
-                  >
-                    <span>Account Security & Deactivation</span>
-                    <ChevronDown className={`w-4 h-4 transition-transform ${dangerOpen ? "rotate-180" : ""}`} />
-                  </button>
-                  {dangerOpen && (
-                    <div className="p-4 border-t border-[var(--gs-outline-variant)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[var(--gs-surface-low)]">
-                      <div className="space-y-1">
-                        <p className="text-xs font-bold text-[var(--gs-error)] flex items-center gap-1.5">
-                          <ShieldAlert className="w-4 h-4" />
-                          <span>Deactivate Account & Request Deletion</span>
-                        </p>
-                        <p className="text-xs text-[var(--gs-on-surface-variant)]">
-                          Deactivates storefront login and submits a deletion request. Statutory GST/sales invoices remain retained by law.
-                        </p>
+                {canEditProfile && (
+                  <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setDangerOpen((v) => !v)}
+                      className="w-full p-4 flex items-center justify-between text-xs font-semibold text-[var(--gs-on-surface-variant)] hover:bg-[var(--gs-surface-low)]"
+                    >
+                      <span>Account Security & Deactivation</span>
+                      <ChevronDown className={`w-4 h-4 transition-transform ${dangerOpen ? "rotate-180" : ""}`} />
+                    </button>
+                    {dangerOpen && (
+                      <div className="p-4 border-t border-[var(--gs-outline-variant)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[var(--gs-surface-low)]">
+                        <div className="space-y-1">
+                          <p className="text-xs font-bold text-[var(--gs-error)] flex items-center gap-1.5">
+                            <ShieldAlert className="w-4 h-4" />
+                            <span>Deactivate Account & Request Deletion</span>
+                          </p>
+                          <p className="text-xs text-[var(--gs-on-surface-variant)]">
+                            Deactivates storefront login and submits a deletion request. Statutory GST/sales invoices remain retained by law.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDeleteConfirmText("");
+                            setShowDeleteModal(true);
+                          }}
+                          className="px-3.5 py-2 rounded-[6px] border border-[var(--gs-error)] text-[var(--gs-error)] text-xs font-semibold shrink-0"
+                        >
+                          Manage Account Deletion...
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDeleteConfirmText("");
-                          setShowDeleteModal(true);
-                        }}
-                        className="px-3.5 py-2 rounded-[6px] border border-[var(--gs-error)] text-[var(--gs-error)] text-xs font-semibold shrink-0"
-                      >
-                        Manage Account Deletion...
-                      </button>
-                    </div>
-                  )}
-                </div>
+                    )}
+                  </div>
+                )}
               </div>
-            )}
+              );
+            })()}
 
             {tab === "membership" && (
               <div className="rounded-[8px] border border-[var(--gs-outline-variant)] bg-[var(--gs-surface-lowest)] p-6 space-y-5">

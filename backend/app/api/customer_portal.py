@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime
 import secrets
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from reportlab.lib.pagesizes import A4
@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.core.database import get_db
 from app.core.security import create_qr_token, hash_token
 from app.models.catalogue import Product, ProductVariant
-from app.models.core import OtpChallenge
+from app.models.core import OtpChallenge, Store
 from app.models.customer import (
     CartItem,
     CustomerAddress,
@@ -68,6 +68,7 @@ def get_my_profile(
     db: Session = Depends(get_db),
 ):
     c = principal.customer
+    store = db.get(Store, c.store_id)
     addresses = db.scalars(select(CustomerAddress).where(CustomerAddress.customer_id == c.id)).all()
     wa_consent = db.scalar(
         select(CustomerConsent).where(CustomerConsent.customer_id == c.id, CustomerConsent.channel == "WHATSAPP")
@@ -92,6 +93,7 @@ def get_my_profile(
         "height_cm": float(c.height_cm) if c.height_cm is not None else None,
         "weight_kg": float(c.weight_kg) if c.weight_kg is not None else None,
         "whatsapp_opt_in": bool(wa_consent and wa_consent.is_opted_in and wa_consent.revoked_at is None),
+        "allow_profile_edit": bool(store and store.allow_customer_profile_edit),
         "store_credit_paise": int(store_credit),
         "outstanding_dues_paise": int(outstanding_dues),
         "addresses": [
@@ -117,6 +119,12 @@ def update_my_profile(
     db: Session = Depends(get_db),
 ):
     c = principal.customer
+    store = db.get(Store, c.store_id)
+    if not (store and store.allow_customer_profile_edit):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Profile editing is currently disabled by the store.",
+        )
     if payload.full_name is not None:
         c.full_name = payload.full_name.strip()
     if payload.email is not None:
@@ -177,6 +185,13 @@ def confirm_mobile_change(
     db: Session = Depends(get_db),
 ):
     from app.api.auth import _normalize_mobile
+
+    store = db.get(Store, principal.customer.store_id)
+    if not (store and store.allow_customer_profile_edit):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Profile editing is currently disabled by the store.",
+        )
 
     new_mobile = _normalize_mobile(payload.new_mobile)
     now = datetime.now(UTC)

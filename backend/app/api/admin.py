@@ -201,6 +201,7 @@ class StoreSettingsPayload(BaseModel):
     pincode: str | None = None
     invoice_prefix: str = "GS"
     receipt_footer: str | None = None
+    allow_customer_profile_edit: bool = False
 
 
 @router.get("/dashboard")
@@ -1432,6 +1433,7 @@ def get_store_settings(
             "pincode": store.pincode,
             "invoice_prefix": store.invoice_prefix,
             "receipt_footer": store.receipt_footer,
+            "allow_customer_profile_edit": store.allow_customer_profile_edit,
             "timezone": store.timezone,
         }
         if store
