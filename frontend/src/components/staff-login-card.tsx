@@ -12,12 +12,12 @@ export function StaffLoginCard({
   onSuccess: () => void;
 }) {
   const [mode, setMode] = useState<"PASSWORD" | "OTP">("PASSWORD");
-  const [username, setUsername] = useState("owner");
-  const [password, setPassword] = useState("owner1234");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [mfaChallenge, setMfaChallenge] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState("");
 
-  const [mobile, setMobile] = useState("+919900022222");
+  const [mobile, setMobile] = useState("");
   const [otpRequested, setOtpRequested] = useState(false);
   const [otpCode, setOtpCode] = useState("");
   const [sandboxOtp, setSandboxOtp] = useState<string | null>(null);
@@ -111,10 +111,6 @@ export function StaffLoginCard({
             <span>Staff Authentication</span>
           </div>
           <h1 className="font-display text-xl font-bold">{title}</h1>
-          <p className="text-xs text-[var(--gs-on-surface-variant)]">
-            Demo accounts: <code className="font-mono-num">owner / owner1234</code> or{" "}
-            <code className="font-mono-num">rohan / cashier1234</code>
-          </p>
         </div>
 
         <div className="grid grid-cols-2 gap-2">

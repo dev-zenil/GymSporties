@@ -422,12 +422,13 @@ def update_category(
     cat.slug = slug
     record_audit(
         db,
-        actor_user_id=principal.user.id,
         store_id=principal.user.store_id,
+        actor_type="STAFF",
+        actor_id=str(principal.user.id),
         action="category.updated",
         entity_type="category",
         entity_id=str(cat.id),
-        details={"old_name": old_name, "new_name": name, "slug": slug},
+        meta={"old_name": old_name, "new_name": name, "slug": slug},
     )
     db.commit()
     return {"id": str(cat.id), "name": cat.name, "slug": cat.slug}
@@ -445,12 +446,13 @@ def delete_category(
     db.execute(update(Product).where(Product.category_id == cat.id).values(category_id=None))
     record_audit(
         db,
-        actor_user_id=principal.user.id,
         store_id=principal.user.store_id,
+        actor_type="STAFF",
+        actor_id=str(principal.user.id),
         action="category.deleted",
         entity_type="category",
         entity_id=str(cat.id),
-        details={"name": cat.name, "slug": cat.slug},
+        meta={"name": cat.name, "slug": cat.slug},
     )
     db.delete(cat)
     db.commit()
